@@ -1,0 +1,23 @@
+BuferTURN - Windows x64
+Project license and third-party notices
+
+BuferTURN first-party client and installer source code is licensed under the
+MIT License. See licenses/BuferTURN-MIT.txt, copied verbatim from the
+LICENSE file of the reviewed source release. Build instructions and the source
+component inventory are in BUILD.md and SBOM.source.cdx.json of that source.
+
+Both the app and Setup embed the Microsoft .NET and Windows Desktop runtimes.
+The packages include licenses/dotnet-MIT.txt, licenses/windowsdesktop-MIT.txt
+and licenses/dotnet-third-parties.txt from the runtime selected at build time.
+Win32 and DPAPI are Windows system APIs, not extra bundled dependencies.
+
+Inter and JetBrains Mono are distributed under the SIL Open Font License 1.1;
+full licenses and attribution are in licenses/OFL-Inter.txt and
+licenses/OFL-JetBrainsMono.txt. The app embeds both fonts and Setup embeds Inter.
+The fonts are not installed system-wide. Pillow is used only to regenerate
+artwork and is not shipped.
+
+The github-digest update build verifies the downloaded setup bytes against SHA-256
+provided by Releases in cveloy102/buferturn-app. This does not authenticate an
+independent software publisher, and is not Windows Authenticode. Windows may
+warn if the setup is unsigned. Do not disable SmartScreen or antivirus.

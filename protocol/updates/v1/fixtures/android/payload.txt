@@ -1,0 +1,1 @@
+BuferTURN fixture only: android 1.0.0-rc.1-feed.qa.2. Inert text, NOT an installable package.

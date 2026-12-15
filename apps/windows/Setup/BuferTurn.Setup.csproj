@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <AssemblyName>BuferTURN-Setup</AssemblyName>
+    <ApplicationIcon>../App/BuferTURN.ico</ApplicationIcon>
+    <ApplicationManifest>setup.manifest</ApplicationManifest>
+    <Company>BuferTURN</Company>
+    <Title>BuferTURN Windows Installer</Title>
+    <SetupVersion Condition="'$(SetupVersion)' == ''">1.0.0-feed.qa.5</SetupVersion>
+    <SetupBuild Condition="'$(SetupBuild)' == ''">5</SetupBuild>
+    <Version>$(SetupVersion)</Version>
+    <Product>BuferTURN Setup</Product>
+    <Description>buferturn-build=$(SetupBuild)</Description>
+    <InformationalVersion>$(SetupVersion)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' And '$(SelfContained)' == 'true'">
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(BuferSetupQa)' == 'true'">
+    <DefineConstants>$(DefineConstants);BUFERTURN_SETUP_QA</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Core/BuferTurn.Core.csproj" />
+    <AssemblyMetadata Include="SetupVersion" Value="$(SetupVersion)" />
+    <AssemblyMetadata Include="SetupBuild" Value="$(SetupBuild)" />
+    <AssemblyMetadata Include="WindowsProductId" Value="BuferTURN.Desktop" />
+    <EmbeddedResource Include="../App/Brand/BuferTURN-1.png" LogicalName="BuferTurn.Setup.Brand.png" />
+    <EmbeddedResource Include="../App/Fonts/Inter-Medium.ttf" LogicalName="BuferTurn.Setup.Inter.ttf" />
+    <EmbeddedResource Include="../App/Fonts/OFL-Inter.txt" LogicalName="BuferTurn.Setup.OFL.Inter.txt" Condition="Exists('../App/Fonts/OFL-Inter.txt')" />
+    <EmbeddedResource Include="$(SetupPayload)" LogicalName="BuferTurn.Setup.Payload.zip" Condition="'$(SetupPayload)' != ''" />
+  </ItemGroup>
+  <Target Name="RejectEmptyPublish" BeforeTargets="Publish" Condition="'$(SetupPayload)' == '' Or !Exists('$(SetupPayload)')">
+    <Error Text="Provide a genuine embedded Windows payload through tools/pack_windows_setup.ps1." />
+  </Target>
+</Project>

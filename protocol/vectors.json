@@ -1,0 +1,26 @@
+{
+  "pairingCode": "ct1.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "token": "RF9r24k9ty3T9aL5yHkCiS0JUThjQA7s5KNmJdNLv3s",
+  "authDigestHex": "72c6aa8736649a86cd34a574bbd1f6f67ddedfbaa3c562b1ea32e13ea9c95ce9",
+  "encryptionKeyHex": "f13595b99d404d9c8298a8acd68ec7a1e7766c321713637c7719dbe3eb833c2a",
+  "items": [
+    {
+      "id": "00112233-4455-4677-8899-aabbccddee00",
+      "kind": 1,
+      "mime": "text/plain",
+      "payloadBase64": "0JHRg9GE0LXRgCDihpQgQnVmZXJUVVJOIPCfn6MK",
+      "nonceHex": "000102030405060708090a0b",
+      "envelopeBase64": "AAECAwQFBgcICQoLLQ8SD8LPSs+EkoQtvvoWOK5bIGsYjLtXKZcC3aEK0Ya5FWsEHJSysBmFCAbaNDs=",
+      "size": 59
+    },
+    {
+      "id": "00112233-4455-4677-8899-aabbccddee01",
+      "kind": 2,
+      "mime": "image/png",
+      "payloadBase64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoT/3wHwAGLwLcmEF/lQAAAABJRU5ErkJggg==",
+      "nonceHex": "0c0d0e0f1011121314151617",
+      "envelopeBase64": "DA0ODxAREhMUFRYXwvFkXFTmFgPrL9/rG02gQxNBHgHvaVi5Yz12l0ofNpj9i6YImW1X87Q7VBQlhpTSxp6ZHAqGri7fMAlJFdlISdLQBAOPnc0jcEKACv4jHmdJx3v3mTFS",
+      "size": 99
+    }
+  ]
+}

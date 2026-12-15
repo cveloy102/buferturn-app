@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=BuferTURN
+GenericName=Shared clipboard
+GenericName[ru]=Общий буфер обмена
+Comment=Share text and PNG images with your devices
+Comment[ru]=Обменивайтесь текстом и PNG между своими устройствами
+Keywords=clipboard;paste;history;sync;PNG;
+Keywords[ru]=буфер;обмен;вставка;история;синхронизация;PNG;
+TryExec=/usr/bin/buferturn
+Exec=/usr/bin/buferturn
+Icon=io.buferturn.app
+Terminal=false
+Categories=Utility;GTK;
+StartupNotify=true

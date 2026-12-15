@@ -1,0 +1,8 @@
+<resources>
+    <string name="update_mode" translatable="false">off</string>
+    <string name="update_repository" translatable="false">cveloy102/buferturn-app</string>
+    <string name="update_channel" translatable="false"></string>
+    <string name="update_build" translatable="false"></string>
+    <!-- Required only for an explicitly enabled github-public (signed manifest) build. Keep empty for github-digest. -->
+    <string name="update_rsa_spki" translatable="false"></string>
+</resources>

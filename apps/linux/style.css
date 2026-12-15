@@ -1,0 +1,115 @@
+/* Logical pixels. widgets.load_style also compensates an Xft-only text scale. */
+window.bufer {
+    background: #101010;
+    color: #E8E4D9;
+    font: 13px "Inter", "Noto Sans", "DejaVu Sans", sans-serif;
+}
+window.bufer.rgba { background: transparent; }
+.bufer .chrome {
+    background: #101010;
+    border-radius: 14px;
+    border: 1px solid #353535;
+    padding: 14px 20px 11px;
+}
+.bufer .brand {
+    color: #E8E4D9;
+    font: 900 32px "Inter Display", "Inter", "DejaVu Sans", sans-serif;
+    letter-spacing: -1px;
+}
+.bufer .mono, .bufer .kicker, .bufer .caption {
+    color: #AAA79F;
+    font: 11px "JetBrains Mono", "DejaVu Sans Mono", monospace;
+}
+.bufer .kicker { color: #FF655F; letter-spacing: 1px; }
+.bufer .caption { font-size: 10px; }
+.bufer .small { color: #AAA79F; font-size: 12px; }
+.bufer .title { color: #E8E4D9; font-size: 13px; }
+.bufer .headline { color: #E8E4D9; font-weight: bold; font-size: 17px; }
+.bufer .accent { color: #F0443E; }
+.bufer .mint { color: #8CDBAD; }
+.bufer .warn { color: #FF938F; }
+.bufer button {
+    background: #181818;
+    border-radius: 9px;
+    color: #E8E4D9;
+    padding: 8px 13px;
+    font-weight: 500;
+    min-width: 16px;
+    min-height: 22px;
+    border: 1px solid #353535;
+    box-shadow: none;
+    text-shadow: none;
+    transition-duration: 90ms;
+}
+.bufer button:hover { background: #272625; border-color: #53514E; }
+.bufer button:active { background: #343230; }
+.bufer button:disabled { color: #827E7B; }
+.bufer button.primary {
+    background: #F0443E;
+    color: #101010;
+    padding: 12px 10px;
+    border: 1px solid #F0443E;
+    font-size: 14px;
+    font-weight: 500;
+}
+.bufer button.primary:hover { background: #FF635E; }
+.bufer button.primary:active { background: #DC3A34; }
+.bufer button.primary:disabled { background: #50302E; color: #FFD0C9; border-color: #50302E; }
+.bufer button.copy { padding: 5px 6px; min-height: 18px; min-width: 18px; border-radius: 6px; }
+.bufer button.copy image {-gtk-icon-shadow: none; }
+.bufer button.danger:hover { color: #FF938F; background: #482824; }
+.bufer entry {
+    background: #181818;
+    color: #E8E4D9;
+    border: 1px solid #53514E;
+    border-radius: 8px;
+    caret-color: #E8E4D9;
+    min-height: 36px;
+    padding: 1px 9px;
+    box-shadow: none;
+}
+.bufer entry:focus { border-color: #8CDBAD; }
+.bufer entry selection { color: #101010; background: #8CDBAD; }
+.bufer scrolledwindow, .bufer viewport, .bufer list { background: transparent; border: 0; }
+.bufer scrollbar slider { background: #585858; min-width: 4px; }
+.bufer .clip {
+    margin-bottom: 6px;
+    padding: 9px;
+    border: 1px solid #353535;
+    color: #E8E4D9;
+    background: #181818;
+    border-radius: 9px;
+}
+.bufer .clip:hover { background: #211F1F; border-color: #615D58; }
+.bufer .clip:selected, .bufer .clip:selected:backdrop {
+    background: #242220;
+    border-color: #F0443E;
+    box-shadow: none;
+}
+.bufer .token { background: #101010; border-radius: 6px; }
+.bufer button:focus, .bufer checkbutton:focus, .bufer row:focus {
+    outline-style: solid;
+    outline-color: #8CDBAD;
+    outline-width: 1px;
+    outline-offset: -2px;
+}
+.bufer button.primary:focus { outline-color: #FFF4ED; }
+.bufer checkbutton { color: #E8E4D9; padding: 3px; }
+.bufer .status-line { padding-top: 3px; }
+.bufer .help { padding-bottom: 4px; }
+.bufer .image-stage { background: #181818; border-radius: 8px; padding: 6px; }
+
+.bufer .update-notice {
+    padding: 6px 9px;
+    background: #1d1b1b;
+    border: 1px solid #62504a;
+    border-radius: 7px;
+}
+.bufer .update-notice button { padding: 4px 8px; }
+.bufer progressbar trough {
+    background: #292525;
+    border: 1px solid #504642;
+    min-height: 7px;
+    border-radius: 4px;
+}
+.bufer progressbar progress { background: #F0443E; border-radius: 4px; }

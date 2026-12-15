@@ -1,0 +1,26 @@
+# Local builds, credentials, and test data
+**/build/
+**/dist/
+**/bin/
+**/obj/
+artifacts/
+out/
+**/__pycache__/
+**/.venv/
+**/node_modules/
+**/local.properties
+**/.env
+**/.env.*
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.keystore
+**/*.key
+**/*.pem
+**/*.crt
+**/*.db
+**/*.sqlite*
+**/*.apk
+**/*.exe
+**/*.deb
+**/*.log

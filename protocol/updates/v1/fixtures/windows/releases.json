@@ -1,0 +1,24 @@
+[
+  {
+    "id": 1020,
+    "tag_name": "v1.0.0-feed.qa.5",
+    "draft": false,
+    "prerelease": true,
+    "assets": [
+      {
+        "id": 1021,
+        "state": "uploaded",
+        "name": "BuferTURN-update-v1-windows-x64.txt",
+        "size": 775,
+        "digest": "sha256:c42ca5601df08776a37d3f02a3874cfebcbea56bfe1393d083f8969d0288f9ef"
+      },
+      {
+        "id": 1022,
+        "state": "uploaded",
+        "name": "BuferTURN-1.0.0-feed.qa.5-windows-x64-setup.exe",
+        "size": 89,
+        "digest": "sha256:38768124183c6d00a1c9e84039ecd6b9e4a0e7bd32d12c293e24dfd137abf51a"
+      }
+    ]
+  }
+]

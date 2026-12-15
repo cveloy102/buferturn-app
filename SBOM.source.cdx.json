@@ -1,0 +1,340 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "BuferTURN",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    "properties": [
+      {
+        "name": "buferturn:status",
+        "value": "Declared source inventory; not final package or signed artifact SBOM."
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "android-kotlin-stdlib",
+      "name": "org.jetbrains.kotlin:kotlin-stdlib",
+      "version": "2.2.10",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "buferturn:scope",
+          "value": "Android APK"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "inter",
+      "name": "Inter",
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "buferturn:scope",
+          "value": "Bundled in Android, Windows, Linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "jetbrains-mono",
+      "name": "JetBrains Mono",
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "buferturn:scope",
+          "value": "Bundled in Android/Windows; recommended distro package on Linux"
+        }
+      ]
+    },
+    {
+      "type": "framework",
+      "bom-ref": "dotnet-runtime",
+      "name": "Microsoft.NETCore.App / Microsoft.WindowsDesktop.App",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "buferturn:scope",
+          "value": "Windows Setup embeds x64 application and runtime; exact installed runtime patch must be verified from the built artifact."
+        }
+      ]
+    },
+    {
+      "type": "framework",
+      "bom-ref": "linux-gtk",
+      "name": "GTK3 + GI + desktop libraries",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "buferturn:scope",
+          "value": "Linux uses target-distro system packages, including optional trusted GDebi; they are not vendored."
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-pycrypto",
+      "name": "python3-cryptography",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR BSD-3-Clause"
+        }
+      ],
+      "scope": "required",
+      "properties": [
+        {
+          "name": "buferturn:scope",
+          "value": "Linux target distro, external dependency"
+        }
+      ]
+    },
+    {
+      "type": "framework",
+      "bom-ref": "linux-polkit",
+      "name": "PolicyKit",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "buferturn:scope",
+          "value": "Optional OS plumbing used by separate signed-manifest mode; not an app-owned helper or requirement of the GitHub-digest package."
+        }
+      ]
+    },
+    {
+      "type": "framework",
+      "bom-ref": "sqlite",
+      "name": "SQLite",
+      "properties": [
+        {
+          "name": "buferturn:scope",
+          "value": "Supplied by CPython or Linux distribution; public domain"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "relay-aiohttp",
+      "name": "aiohttp",
+      "version": "3.14.5",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 AND MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "buferturn:scope",
+          "value": "Relay external wheel pinned by hash, not bundled into ZIP"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "relay-aiohappyeyeballs",
+      "name": "aiohappyeyeballs",
+      "version": "2.7.1",
+      "licenses": [
+        {
+          "expression": "PSF-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "buferturn:scope",
+          "value": "Relay external wheel pinned by hash, not bundled into ZIP"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "relay-aiosignal",
+      "name": "aiosignal",
+      "version": "1.4.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "buferturn:scope",
+          "value": "Relay external wheel pinned by hash, not bundled into ZIP"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "relay-attrs",
+      "name": "attrs",
+      "version": "26.1.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "buferturn:scope",
+          "value": "Relay external wheel pinned by hash, not bundled into ZIP"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "relay-frozenlist",
+      "name": "frozenlist",
+      "version": "1.8.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "buferturn:scope",
+          "value": "Relay external wheel pinned by hash, not bundled into ZIP"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "relay-idna",
+      "name": "idna",
+      "version": "3.18",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ],
+      "properties": [
+        {
+          "name": "buferturn:scope",
+          "value": "Relay external wheel pinned by hash, not bundled into ZIP"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "relay-multidict",
+      "name": "multidict",
+      "version": "7.2.1",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "buferturn:scope",
+          "value": "Relay external wheel pinned by hash, not bundled into ZIP"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "relay-propcache",
+      "name": "propcache",
+      "version": "0.5.4",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "buferturn:scope",
+          "value": "Relay external wheel pinned by hash, not bundled into ZIP"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "relay-typing-extensions",
+      "name": "typing-extensions",
+      "version": "4.16.0",
+      "licenses": [
+        {
+          "expression": "PSF-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "buferturn:scope",
+          "value": "Relay external wheel pinned by hash, not bundled into ZIP"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "relay-yarl",
+      "name": "yarl",
+      "version": "1.25.1",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "buferturn:scope",
+          "value": "Relay external wheel pinned by hash, not bundled into ZIP"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "android-build-d8",
+      "name": "Google D8/R8 build tool",
+      "version": "8.10.21",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bbdf3f6431af895d72a5f4bed6fbdde2b43241ec98b36992c554ce4a6dd7892b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "buferturn:scope",
+          "value": "Builder only—not runtime"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+[
+  {
+    "id": 14803,
+    "tag_name": "v1.0.0-rc.3",
+    "draft": false,
+    "prerelease": true,
+    "assets": [
+      {
+        "id": 14901,
+        "name": "BuferTURN-1.0.0-rc.3-android.apk",
+        "state": "uploaded",
+        "size": 77,
+        "digest": "sha256:a14c180f473dcf4e82c8fd0043c006a51b7dfcef5ad87454a83a81a33ac6789e"
+      },
+      {
+        "id": 14902,
+        "name": "BuferTURN-1.0.0-rc.3-windows-x64-setup.exe",
+        "state": "uploaded",
+        "size": 77,
+        "digest": "sha256:63758560c5062423730d39818ffcba3d41206897439424ade2fa45565a3a1c2e"
+      },
+      {
+        "id": 14903,
+        "name": "BuferTURN-1.0.0-rc.3-linux-all.deb",
+        "state": "uploaded",
+        "size": 75,
+        "digest": "sha256:d2f21708ec662bafa5dec0f71ff50993256e795ea93989282b348134ac432756"
+      }
+    ]
+  },
+  {
+    "id": 14804,
+    "tag_name": "v1.0.0-rc.4",
+    "draft": true,
+    "prerelease": true,
+    "assets": []
+  },
+  {
+    "id": 14802,
+    "tag_name": "v1.0.0-rc.2",
+    "draft": false,
+    "prerelease": true,
+    "assets": []
+  }
+]

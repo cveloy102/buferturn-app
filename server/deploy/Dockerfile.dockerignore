@@ -1,0 +1,6 @@
+**
+!server/
+!server/*.py
+!server/requirements-deploy.txt
+!server/deploy/
+!server/deploy/Dockerfile

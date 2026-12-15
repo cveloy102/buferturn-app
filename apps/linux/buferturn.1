@@ -1,0 +1,37 @@
+.TH BUFERTURN 1 "December 2026" "BuferTURN 1.0.0 release candidates" "User Commands"
+.SH NAME
+buferturn \- share text and PNG images with your linked devices
+.SH SYNOPSIS
+.B buferturn
+.RB [ \-\-version | \-\-autostart ]
+.SH DESCRIPTION
+Opens a compact GTK group feed at the tray or a standalone fallback.
+Use Settings to connect to a private HTTPS relay with a one-time code.
+Ctrl+V immediately sends the current clipboard to the group;
+Ctrl+C or Enter copies the selected item. Click a PNG for preview and saving.
+The program never monitors the clipboard or reads the X11 PRIMARY selection.
+The feed refreshes while visible, not while hidden or paused.
+.SH OPTIONS
+.TP
+.B \-\-version
+Print the version without connecting to a display.
+.TP
+.B \-\-autostart
+Start in the tray. Without a tray, present an entry button without exposing the feed.
+.PP
+In the visible feed, Ctrl+O or Open link sends a validated HTTP(S) URL to the default browser. A row with several links lets you choose which one to open. Links are never loaded in the background.
+.SH FILES
+.TP
+.I $XDG_CONFIG_HOME/autostart/io.buferturn.app.desktop
+Optional user startup entry, disabled by default.
+.TP
+.I $XDG_CONFIG_HOME/io.buferturn.app/paused
+Pauses clipboard imports and transfers until explicitly resumed.
+.TP
+.I $XDG_DATA_HOME/io.buferturn.app/linked.v1
+An empty marker for a connection saved in Secret Service.
+.SH SECURITY
+Do not share passwords or pairing codes. Clipboard contents are accessible to
+other software on the machine. Deleting a group item does not clear local copies.
+.SH SEE ALSO
+.I /usr/share/doc/buferturn/README.md.gz

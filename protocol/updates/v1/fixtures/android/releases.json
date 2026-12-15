@@ -1,0 +1,24 @@
+[
+  {
+    "id": 1000,
+    "tag_name": "v1.0.0-rc.1-feed.qa.2",
+    "draft": false,
+    "prerelease": true,
+    "assets": [
+      {
+        "id": 1001,
+        "state": "uploaded",
+        "name": "BuferTURN-update-v1-android-universal.txt",
+        "size": 784,
+        "digest": "sha256:369e97874939b48d025d3c88eea3e17542e302dd7dd64b8a39a7b3f50c5bd443"
+      },
+      {
+        "id": 1002,
+        "state": "uploaded",
+        "name": "BuferTURN-1.0.0-rc.1-feed.qa.2-android.apk",
+        "size": 94,
+        "digest": "sha256:79fbe3c57e696153cbaff0ec1d768052f98f9653b683e1d6124afbaef56c0e1a"
+      }
+    ]
+  }
+]

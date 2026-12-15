@@ -1,0 +1,22 @@
+#!/usr/bin/python3 -I
+"""The installed symlink and the source tree share the exact same entry point."""
+import sys
+
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from update_identity import CURRENT_VERSION as VERSION
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--version"]:
+        print("BuferTURN", VERSION)
+    elif sys.argv[1:] == ["--help"]:
+        print("buferturn [--version | --autostart-production]\nОткрыть панель или запуститься в трее.")
+    elif sys.argv[1:] == ["--autostart"]:
+        # A pre-production RC desktop entry used this switch. Do not inherit its preference.
+        raise SystemExit(0)
+    elif sys.argv[1:] in ([], ["--autostart-production"]):
+        from panel import main
+
+        raise SystemExit(main(autostart=bool(sys.argv[1:])))
+    else:
+        raise SystemExit("buferturn [--version | --autostart-production]")

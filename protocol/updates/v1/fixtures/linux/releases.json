@@ -1,0 +1,24 @@
+[
+  {
+    "id": 1010,
+    "tag_name": "v1.0.0-feed.qa.5",
+    "draft": false,
+    "prerelease": true,
+    "assets": [
+      {
+        "id": 1011,
+        "state": "uploaded",
+        "name": "BuferTURN-update-v1-linux-all.txt",
+        "size": 765,
+        "digest": "sha256:6a0dcbac2848579195ab925ec0a25e134d8c43172d698d1bd87749fe3c2abba7"
+      },
+      {
+        "id": 1012,
+        "state": "uploaded",
+        "name": "BuferTURN-1.0.0-feed.qa.5-linux-all.deb",
+        "size": 87,
+        "digest": "sha256:66649012c8c99cdbd795598ae72b64e0a6011405c662cc240f221a37d561962a"
+      }
+    ]
+  }
+]

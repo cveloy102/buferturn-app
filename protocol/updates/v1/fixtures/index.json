@@ -1,0 +1,47 @@
+{
+  "schema": "buferturn-update-v1",
+  "fixtureOnly": true,
+  "repo": "cveloy102/buferturn-app",
+  "spkiBase64": "MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAvF2IlNiA4fkxOUDAvrUFFOuAzbO7phoRkspJPhNi0FHZ9Rj7VMtgJmKbfT4WSragdUrvfEs821gmrW1Gw4iCouYz5qKwyX8tpHofuuVl/RfzV8dBoLrVDcDj7stX+1/MGD3dnfJsix/pfPUfeHZrqRGrdXzv2ONZxZUab/Vpm2eD2ig2LokfzoM9vdBHZRvXe5P8P6wKP560uMSri/NXaboWPB5IJ0xxFwoYL/5YZRKkjY6n5XfN4XHG7gwE18lIOtDGZtLTLwqgElo2ZtPRpoqRWUbrqOQ6LN3GuV5UqsaVU0rkWa+HOQpvsGEfk7hArGgZkyuuVAeLGhGZLYQi8aaUgrEypPws90JW8c8B6X3PmQydD90sQ3CKdkV4J3jBIkJyhX0La31p64gwbBtoTMyUFbFcQSqIuiTVlC9UxG7bbwhLwin7lvGmYBzIGsU58RYVX+nXw2HOZplBOUGRhIqSzukaBWQo4g0ClYvVXT/PH28rgbQswq9HPnr2WZ11AgMBAAE=",
+  "vectors": [
+    {
+      "platform": "android",
+      "installed": "1.0.0-rc.1-feed.qa.1",
+      "installedBuild": 9901,
+      "version": "1.0.0-rc.1-feed.qa.2",
+      "build": 9902,
+      "channel": "qa",
+      "manifestAsset": "BuferTURN-update-v1-android-universal.txt",
+      "tag": "v1.0.0-rc.1-feed.qa.2",
+      "asset": "BuferTURN-1.0.0-rc.1-feed.qa.2-android.apk",
+      "manifestSha256": "369e97874939b48d025d3c88eea3e17542e302dd7dd64b8a39a7b3f50c5bd443",
+      "sha256": "79fbe3c57e696153cbaff0ec1d768052f98f9653b683e1d6124afbaef56c0e1a"
+    },
+    {
+      "platform": "linux",
+      "installed": "1.0.0-feed.qa.4",
+      "installedBuild": 4,
+      "version": "1.0.0-feed.qa.5",
+      "build": 5,
+      "channel": "qa",
+      "manifestAsset": "BuferTURN-update-v1-linux-all.txt",
+      "tag": "v1.0.0-feed.qa.5",
+      "asset": "BuferTURN-1.0.0-feed.qa.5-linux-all.deb",
+      "manifestSha256": "6a0dcbac2848579195ab925ec0a25e134d8c43172d698d1bd87749fe3c2abba7",
+      "sha256": "66649012c8c99cdbd795598ae72b64e0a6011405c662cc240f221a37d561962a"
+    },
+    {
+      "platform": "windows",
+      "installed": "1.0.0-feed.qa.4",
+      "installedBuild": 4,
+      "version": "1.0.0-feed.qa.5",
+      "build": 5,
+      "channel": "qa",
+      "manifestAsset": "BuferTURN-update-v1-windows-x64.txt",
+      "tag": "v1.0.0-feed.qa.5",
+      "asset": "BuferTURN-1.0.0-feed.qa.5-windows-x64-setup.exe",
+      "manifestSha256": "c42ca5601df08776a37d3f02a3874cfebcbea56bfe1393d083f8969d0288f9ef",
+      "sha256": "38768124183c6d00a1c9e84039ecd6b9e4a0e7bd32d12c293e24dfd137abf51a"
+    }
+  ]
+}

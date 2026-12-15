@@ -1,0 +1,10 @@
+# Import INSIDE an existing HTTPS site block. Other routes need a separate fallback.
+# Only this namespace is stripped. Never forward clipboard authorization to the notes service.
+@buferturn path /buferturn /buferturn/*
+handle @buferturn {
+    uri strip_prefix /buferturn
+    request_body {
+        max_size 5242909
+    }
+    reverse_proxy 127.0.0.1:8765
+}

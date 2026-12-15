@@ -1,0 +1,7 @@
+# Example only. Replace the host, paths and the placeholder fallback when integrating.
+sync.example.org {
+    import buferturn.caddy
+    handle {
+        respond "Unrelated endpoint" 404
+    }
+}

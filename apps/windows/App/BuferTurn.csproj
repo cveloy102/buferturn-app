@@ -1,0 +1,77 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>BuferTURN.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>ru;en</SatelliteResourceLanguages>
+    <AssemblyName>BuferTURN</AssemblyName>
+    <Company>BuferTURN</Company>
+    <Product>BuferTURN</Product>
+    <Description>BuferTURN Windows clipboard sharing</Description>
+    <BuferUpdateMode Condition="'$(BuferUpdateMode)' == ''">off</BuferUpdateMode>
+    <BuferUpdateRepository Condition="'$(BuferUpdateRepository)' == ''">cveloy102/buferturn-app</BuferUpdateRepository>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' And '$(SelfContained)' == 'true'">
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(BuferTurnIsolatedQa)' == 'true'">
+    <DefineConstants>$(DefineConstants);BUFERTURN_ISOLATED_QA</DefineConstants>
+    <Version>1.0.0-qa.win-feed</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="BuferUpdateMode" Value="$(BuferUpdateMode)" />
+    <AssemblyMetadata Include="BuferUpdateRepository" Value="$(BuferUpdateRepository)" />
+    <AssemblyMetadata Include="BuferUpdateChannel" Value="$(BuferUpdateChannel)" />
+    <AssemblyMetadata Include="BuferUpdateVersion" Value="$(BuferUpdateVersion)" />
+    <AssemblyMetadata Include="BuferUpdateBuild" Value="$(BuferUpdateBuild)" />
+    <AssemblyMetadata Include="BuferUpdateKey" Value="$(BuferUpdateKey)" />
+    <EmbeddedResource Include="Brand/Tray*.ico">
+      <LogicalName>BuferTurn.Brand.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Fonts/*.ttf">
+      <LogicalName>BuferTurn.Fonts.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <None Update="Fonts/OFL-*.txt">
+      <TargetPath>licenses/%(Filename)%(Extension)</TargetPath>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+    </None>
+    <None Include="../START.txt" Link="START.txt" ExcludeFromSingleFile="true" CopyToPublishDirectory="PreserveNewest" />
+    <ProjectReference Include="../Core/BuferTurn.Core.csproj" />
+  </ItemGroup>
+  <!-- Copy the actual SDK-selected runtime notices, not a stale vendored copy. -->
+  <Target Name="PublishRuntimeNotices" AfterTargets="Publish" Condition="'$(PublishSingleFile)' == 'true'">
+    <PropertyGroup Condition="'$(BuferTurnIsolatedQa)' == 'true'">
+    <DefineConstants>$(DefineConstants);BUFERTURN_ISOLATED_QA</DefineConstants>
+    <Version>1.0.0-qa.win-feed</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Fonts/*.ttf">
+      <LogicalName>BuferTurn.Fonts.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <None Update="Fonts/OFL-*.txt">
+      <TargetPath>licenses/%(Filename)%(Extension)</TargetPath>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+    </None>
+      <_CoreRuntime Include="@(ResolvedRuntimePack)" Condition="'%(ResolvedRuntimePack.Identity)' == 'Microsoft.NETCore.App.Runtime.win-x64'" />
+      <_WindowsRuntime Include="@(ResolvedRuntimePack)" Condition="'%(ResolvedRuntimePack.Identity)' == 'Microsoft.WindowsDesktop.App.Runtime.win-x64'" />
+    </ItemGroup>
+    <Error Condition="'@(_CoreRuntime)' == '' Or '@(_WindowsRuntime)' == ''" Text="Missing .NET runtime license source" />
+    <Copy SourceFiles="@(_CoreRuntime->'%(PackageDirectory)/LICENSE.TXT')" DestinationFiles="$(PublishDir)licenses/dotnet-MIT.txt" />
+    <Copy SourceFiles="@(_CoreRuntime->'%(PackageDirectory)/THIRD-PARTY-NOTICES.TXT')" DestinationFiles="$(PublishDir)licenses/dotnet-third-parties.txt" />
+    <Copy SourceFiles="@(_WindowsRuntime->'%(PackageDirectory)/LICENSE')" DestinationFiles="$(PublishDir)licenses/windowsdesktop-MIT.txt" />
+  </Target>
+  <Target Name="ValidateConfiguredUpdater" BeforeTargets="BeforeBuild">
+    <Error Condition="'$(BuferUpdateMode)' != 'off' And '$(BuferUpdateMode)' != 'github-public' And '$(BuferUpdateMode)' != 'github-digest'" Text="Unknown BuferTURN update mode." />
+    <Error Condition="'$(BuferUpdateMode)' != 'off' And ('$(BuferUpdateRepository)' != 'cveloy102/buferturn-app' Or '$(BuferUpdateVersion)' == '' Or '$(BuferUpdateBuild)' == '' Or '$(BuferUpdateChannel)' == '' Or '$(BuferTurnIsolatedQa)' == 'true')" Text="An enabled updater requires cveloy102/buferturn-app, the running version, build and channel. Isolated QA cannot enable it." />
+    <Error Condition="'$(BuferUpdateMode)' == 'github-public' And '$(BuferUpdateKey)' == ''" Text="Signed-manifest mode requires a trusted release SPKI." />
+    <Error Condition="'$(BuferUpdateMode)' == 'github-digest' And '$(BuferUpdateKey)' != ''" Text="GitHub digest mode must not be configured with a release SPKI." />
+  </Target>
+</Project>

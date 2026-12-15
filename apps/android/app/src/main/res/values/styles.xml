@@ -1,0 +1,10 @@
+<resources>
+    <style name="BuferTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#101010</item>
+        <item name="android:statusBarColor">#101010</item>
+        <item name="android:navigationBarColor">#101010</item>
+        <item name="android:colorAccent">#FF5048</item>
+        <item name="android:textColorPrimary">#EEEAE1</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>

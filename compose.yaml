@@ -1,0 +1,36 @@
+# Dedicated Linux host service only. Do not expose port 8765 on LAN/WAN.
+name: buferturn
+services:
+  relay:
+    build:
+      context: .
+      dockerfile: server/deploy/Dockerfile
+    user: "10001:10001"
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 45s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 512m
+    ulimits:
+      core: 0
+    networks: [clipboard]
+    ports:
+      - "127.0.0.1:${BUFER_PORT:-8765}:8765"
+    volumes:
+      - state:/var/lib/buferturn
+    healthcheck:
+      test: ["CMD", "python", "-c", "import http.client as h; c=h.HTTPConnection('127.0.0.1',8765,timeout=2); c.request('GET','/v1/clips'); r=c.getresponse(); exit(0 if r.status==401 and r.getheader('WWW-Authenticate')=='Bearer' else 1)"]
+      interval: 15s
+      timeout: 4s
+      retries: 3
+      start_period: 4s
+networks:
+  clipboard:
+    # Docker suppresses host port forwarding for an internal-only network.
+    # This bridge belongs only to BuferTURN. Never attach unrelated services.
+    driver: bridge
+volumes:
+  state:
