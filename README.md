@@ -7,7 +7,7 @@
 **Для обмена нужен свой HTTPS-сервер BuferTURN.** Приложение не собирает всё, что вы копируете. Новая запись появляется у других устройств, но не заменяет их системный буфер.
 
 <!-- begin:buttons -->
-> [Скачать BuferTURN 1.0.0](https://github.com/cveloy102/buferturn-app/releases/tag/v1.0.0) · [SHA-256 файлов](https://github.com/cveloy102/buferturn-app/releases/download/v1.0.0/SHA256SUMS.txt)
+**[Скачать BuferTURN 1.0.0](https://github.com/cveloy102/buferturn-app/releases/tag/v1.0.0)** · [Страница проекта](https://cveloy102.github.io/buferturn-app/) · [Снимки экранов](#как-выглядит-лента)
 
 [Как подключиться](#подключение) · [Свой сервер](docs/SELF-HOST.md) · [Частые вопросы](#вопросы)
 <!-- end:buttons -->
@@ -15,30 +15,48 @@
 ## Что установить
 
 <!-- begin:platforms -->
-| Устройство | Приложение |
-| --- | --- |
-| Android 8.0+ | BuferTURN-1.0.0-android.apk |
-| Windows 10 и 11, x64 | BuferTURN-1.0.0-windows-x64-setup.exe |
-| Debian-подобный Linux | BuferTURN-1.0.0-linux-all.deb |
-| Свой HTTPS-сервер | BuferTURN-1.0.0-server.zip · [Compose или systemd](docs/SELF-HOST.md) |
+| Устройство | Скачать | Что внутри |
+| --- | --- | --- |
+| Android 8.0+ | [APK](https://github.com/cveloy102/buferturn-app/releases/download/v1.0.0/BuferTURN-1.0.0-android.apk) | Приложение для телефона и планшета |
+| Windows 10 и 11, x64 | [EXE](https://github.com/cveloy102/buferturn-app/releases/download/v1.0.0/BuferTURN-1.0.0-windows-x64-setup.exe) | Установщик для Windows |
+| macOS 13+ | [DMG](https://github.com/cveloy102/buferturn-app/releases/download/v1.0.0/BuferTURN-1.0.0-macos-universal.dmg) | Одна сборка для Intel и Apple Silicon (ARM64) |
+| Debian, Ubuntu и Kali | [DEB](https://github.com/cveloy102/buferturn-app/releases/download/v1.0.0/BuferTURN-1.0.0-linux-all.deb) | Приложение на GTK |
+| Свой HTTPS-сервер | [ZIP](https://github.com/cveloy102/buferturn-app/releases/download/v1.0.0/BuferTURN-1.0.0-server.zip) | [Docker Compose или systemd](docs/SELF-HOST.md) |
 <!-- end:platforms -->
 
-Одного сервера достаточно для всей группы. Готовой общей учётной записи нет. Если сервер уже настроен, попросите у администратора HTTPS-адрес. macOS в выпуск 1.0.0 не входит.
+[Установка и проверка SHA-256](#установка-и-обновление) · [Суммы для macOS](https://github.com/cveloy102/buferturn-app/releases/download/v1.0.0/SHA256SUMS-macos.txt) · [Суммы для остальных файлов](https://github.com/cveloy102/buferturn-app/releases/download/v1.0.0/SHA256SUMS.txt)
+
+**Apple Silicon:** запуск приложения и 38 тестов проверили только [автоматически в GitHub Actions](https://github.com/cveloy102/buferturn-app/actions/runs/49858006365/job/153874618352). Обмен между устройствами на физическом Mac с Apple Silicon не проверяли. У DMG нет нотариализации Apple, обновление на Mac выполняется вручную.
+
+## Как выглядит лента
+
+| Windows | Android |
+| :---: | :---: |
+| <a href="docs/assets/windows-preview.png"><img src="docs/assets/windows-preview.png" width="346" alt="BuferTURN для Windows: ссылка, текст и изображение в общей ленте."></a> | <a href="docs/assets/android-preview.png"><img src="docs/assets/android-preview.png" width="224" alt="BuferTURN для Android: ссылка на карту и записи о поездке."></a> |
+
+<details>
+<summary>Показать macOS и Linux</summary>
+
+| macOS | Linux |
+| :---: | :---: |
+| <a href="docs/assets/macos-preview.png"><img src="docs/assets/macos-preview.png" width="310" alt="BuferTURN в строке меню macOS: лента со ссылкой и кнопкой вставки."></a> | <a href="docs/assets/linux-preview.png"><img src="docs/assets/linux-preview.png" width="334" alt="BuferTURN на Linux: тестовая лента GTK со ссылкой, текстом и PNG."></a> |
+
+macOS: виртуальная машина Intel. Linux: [архивный снимок тестовой сборки GTK](https://github.com/cveloy102/buferturn-app/blob/41a7e8b6da83a780186724cacb04b52e52ea3dd4/docs/assets/linux-preview.png), включённый в исходники 1.0.0.
+
+</details>
+
+На снимках демонстрационные записи. Для Windows использовали отдельный тестовый профиль, для Android — эмулятор. Нажмите на снимок, чтобы открыть его в полном размере.
 
 ## Подключение
 
-1. **Подготовьте сервер.** Если его ещё нет, [выберите Docker Compose или systemd](docs/SELF-HOST.md).
+1. **Подготовьте сервер.** Если он уже настроен, узнайте у администратора HTTPS-адрес. Если нет, [выберите Docker Compose или systemd](docs/SELF-HOST.md).
 2. **Создайте группу на своём компьютере.** Откройте локально `server/pair.html` из проверенного серверного архива. Создайте по одному приглашению `ct2` на устройство. Для разрешения подключения передайте администратору только отпечатки группы и приглашений.
 3. **Подключите устройства.** В настройках выберите «Подключить устройство». Укажите один и тот же HTTPS-адрес и на каждом устройстве введите **свой** код. После разрешения на сервере он по умолчанию действует 24 часа и подходит для одной привязки.
-4. **Проверьте обмен.** На ПК скопируйте обычную ссылку, откройте ленту BuferTURN и нажмите **Ctrl+V**. На телефоне откройте приложение и коснитесь ссылки. Для обратной проверки отправьте с телефона фразу через «Поделиться» → BuferTURN, выберите её на компьютере и нажмите **Ctrl+C**.
+4. **Проверьте обмен.** На ПК скопируйте обычную ссылку, откройте ленту BuferTURN и нажмите **Ctrl+V** (на Mac **⌘V**). На телефоне откройте приложение и коснитесь ссылки. Для обратной проверки отправьте с телефона фразу через «Поделиться» → BuferTURN, выберите её на компьютере и нажмите **Ctrl+C** (на Mac **⌘C**).
 
 Код содержит ключ группы. Не отправляйте его в чат или администратору, не включайте в отчёт об ошибке. Если позже понадобится ещё одно устройство, сохраните один использованный код в надёжном локальном менеджере паролей.
 
 ## Как пользоваться
-
-<img src="docs/assets/linux-preview.png" width="340" alt="BuferTURN на Linux: тестовая лента со ссылкой, заметкой и миниатюрой PNG.">
-
-*Linux, тестовая версия. На снимке демонстрационные записи.*
 
 | Действие | Android | Windows и Linux |
 | --- | --- | --- |
@@ -47,17 +65,20 @@
 | Открыть ссылку | Коснитесь записи со ссылкой | Нажмите на стрелку у записи |
 | Сохранить PNG | Меню ⋮ → «Сохранить PNG» | Откройте изображение или меню записи и выберите сохранение |
 
+**На Mac** откройте ленту со значка в строке меню. Нажмите **⌘V**, чтобы добавить запись, **⌘C**, чтобы скопировать выбранную запись, или **⌘O**, чтобы открыть ссылку. Для сохранения изображения нажмите кнопку сохранения у записи с PNG.
+
 Если ссылок несколько, выберите нужную. Программа не открывает их при получении. Пока лента открыта, она периодически обновляется. На Android буфер в фоне не читается. Если картинка не вставляется, передайте её через «Поделиться». На Linux используйте обычное копирование, а не только выделение мышью.
 
 ## Установка и обновление
 
 <!-- begin:sums -->
-Перед установкой сверьте SHA-256 с [SHA256SUMS.txt](https://github.com/cveloy102/buferturn-app/releases/download/v1.0.0/SHA256SUMS.txt) из того же выпуска.
+Перед установкой сверьте SHA-256 с файлом из того же выпуска: [SHA256SUMS-macos.txt](https://github.com/cveloy102/buferturn-app/releases/download/v1.0.0/SHA256SUMS-macos.txt) для DMG или [SHA256SUMS.txt](https://github.com/cveloy102/buferturn-app/releases/download/v1.0.0/SHA256SUMS.txt) для остальных пакетов.
 <!-- end:sums -->
 При несовпадении не запускайте файл. Сумма показывает, совпадает ли файл с опубликованным, но не заменяет подпись издателя.
 
 - **Android.** Откройте APK через системный установщик. Если требуется, разрешите установку только приложению, из которого открыли файл, а затем отзовите это разрешение. Для обновления Android проверяет подпись APK. Если она не совпадает, не удаляйте приложение ради обновления: сначала убедитесь, что сохранили доступ к группе и скачали нужный пакет.
 - **Windows.** Откройте установщик x64. У Setup 1.0.0 нет подписи Authenticode. SmartScreen может показать предупреждение. Проверьте источник и сумму. Не отключайте защиту системы.
+- **macOS.** Откройте DMG, перетащите BuferTURN в «Программы» и запустите оттуда. Подпись локальная (ad hoc), без Developer ID и нотариализации Apple. Gatekeeper может заблокировать запуск. [Установка и обновление на Mac](https://github.com/cveloy102/buferturn-app/tree/baf833dfe036f0b2e998385c898adb6efd45ca43/apps/macos#установка-и-обновление). Встроенного обновления пока нет: выйдите из приложения и замените его копией из нового проверенного DMG.
 - **Linux.** На Debian, Kali или Ubuntu проверьте сумму DEB. В каталоге загрузки выполните `sudo apt install ./ИМЯ_ФАЙЛА.deb`, подставив фактическое имя пакета. Проверьте предлагаемые зависимости GTK и подтвердите установку. Если в системе настроен доверенный GDebi, можно открыть DEB в нём. Работа трея зависит от окружения рабочего стола.
 
 Для ручного обновления выберите более новый выпуск и установите пакет для той же платформы поверх прежнего. Штатные сборки Android, Windows и Linux проверяют самое новое совместимое обновление на GitHub и сверяют SHA-256 перед установкой. После перехода с RC на стабильный канал приложение не предлагает последующие RC. Обновление требует вашего подтверждения. GitHub распространяет программы, а содержимое ленты передаётся только через сервер вашей группы.
@@ -77,6 +98,8 @@
 ## Исходники
 
 Начните с [инструкции по сборке](BUILD.md). Исходники и README клиентов: [Android](apps/android/README.md), [Windows](apps/windows/README.md) и [Linux](apps/linux/README.md). [Инструкция администратора](server/README.md) · [Формат обмена](protocol/README.md).
+
+[Исходники и инструкция для macOS](https://github.com/cveloy102/buferturn-app/tree/baf833dfe036f0b2e998385c898adb6efd45ca43/apps/macos) опубликованы отдельно. DMG добавлен к выпуску после создания тега, поэтому в архиве исходников тега v1.0.0 клиента macOS нет.
 
 ## Лицензия
 
