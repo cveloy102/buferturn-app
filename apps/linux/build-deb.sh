@@ -19,17 +19,35 @@ fi
 mkdir -p "$output"
 candidate=rc.2
 if [ "$#" -gt 0 ]; then
-    [ "$#" -eq 2 ] && [ "$1" = --candidate ] || { echo "Usage: $0 [--candidate rc.2|rc.3|rc.4]" >&2; exit 2; }
+    [ "$#" -eq 2 ] && [ "$1" = --candidate ] || { echo "Usage: $0 [--candidate rc.2|rc.3|rc.4|stable]" >&2; exit 2; }
     candidate=$2
 fi
+channel=rc
 case "$candidate" in
     rc.2) build=9902 ;;
     rc.3) build=9903 ;;
     rc.4) build=9904 ;;
-    *) echo 'Unsupported closed candidate' >&2; exit 2 ;;
+    stable)
+        # Match the shared release version; keep the version and build in
+        # .deb control, the launcher, and the digest policy in agreement.
+        [ "$(cat ../../VERSION)" = 1.0.0 ] || {
+            echo 'Stable Linux build requires root VERSION=1.0.0' >&2
+            exit 2
+        }
+        build=10000
+        channel=stable
+        ;;
+    *) echo 'Unsupported build candidate' >&2; exit 2 ;;
 esac
-display_version="1.0.0-$candidate"
-version="1.0.0~$candidate"
+if [ "$channel" = stable ]; then
+    display_version=1.0.0
+    version=$display_version
+    changelog_note='Build the native Debian stable release.'
+else
+    display_version="1.0.0-$candidate"
+    version="1.0.0~$candidate"
+    changelog_note='Build a native Debian release candidate with its own versioned profile.'
+fi
 dpkg --validate-version "$version"
 source_commit=${BUFER_SOURCE_COMMIT:-$(git rev-parse HEAD 2>/dev/null || true)}
 packaging_commit=${BUFER_PACKAGING_COMMIT:-$source_commit}
@@ -45,7 +63,7 @@ install -d "$stage/usr/bin" "$stage/usr/lib/buferturn" "$stage/usr/share/doc/buf
 install -m 0644 update_meta.py update_transport.py update_deb.py update_flow.py update_ui.py \
     "$stage/usr/lib/buferturn/"
 sed -e "s/^UPDATE_MODE = .*/UPDATE_MODE = \"$update_mode\"/" -e "s/^CURRENT_VERSION = .*/CURRENT_VERSION = \"$display_version\"/" \
-    -e "s/^CURRENT_BUILD = .*/CURRENT_BUILD = $build/" update_identity.py > "$stage/usr/lib/buferturn/update_identity.py"
+    -e "s/^CURRENT_BUILD = .*/CURRENT_BUILD = $build/" -e "s/^UPDATE_CHANNEL = .*/UPDATE_CHANNEL = \"$channel\"/" update_identity.py > "$stage/usr/lib/buferturn/update_identity.py"
 chmod 0644 "$stage/usr/lib/buferturn/update_identity.py"
 if [ "$update_mode" = off ]; then
     install -Dm0644 io.buferturn.app.install-update.policy "$stage/usr/share/polkit-1/actions/io.buferturn.app.install-update.policy"
@@ -122,7 +140,7 @@ fi
 cat <<CHANGELOG | gzip -9n > "$doc/changelog.gz"
 buferturn ($version) unstable; urgency=medium
 
-  * Build a native Debian release candidate with its own versioned profile.
+  * $changelog_note
 
  -- BuferTURN developers <buferturn@users.noreply.github.com>  Tue, 15 Dec 2026 00:00:00 +0000
 CHANGELOG

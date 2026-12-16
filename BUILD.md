@@ -10,7 +10,15 @@
 | Android 8.0+ | Один non-debug APK `io.buferturn.app`, без подписи на выходе сборки | [Android](apps/android/README.md) |
 | Windows 10/11 x64 | Самодостаточный Setup EXE для текущего пользователя | [Windows](apps/windows/README.md) |
 | Debian-подобный Linux | Пакет `buferturn`, `Architecture: all` | [Linux](apps/linux/README.md) |
+| macOS 13+, Intel и Apple Silicon | Universal DMG, ad hoc, без нотарификации | [macOS](apps/macos/README.md) |
 | Сервер | Архив исходников отдельного self-host relay | [Сервер](server/README.md) |
+
+Идентичность версии 1.0.0: общий номер клиентских сборок **10000**. Для
+публичного канала Windows использует Version 1.0.0, Build 10000,
+Channel stable, UpdateMode github-digest; Linux — флаг --candidate stable и
+BUFER_BUILD_UPDATE_MODE=github-digest; Android берёт версию из version.properties
+и явно включает UpdateMode github-digest. macOS использует Xcode/Swift 6 и
+собственный рецепт DMG; автообновления на macOS нет. Локальная сборка не публикует тег.
 
 `python3 ci/package_server.py artifacts/server` собирает воспроизводимый
 серверный архив с MIT и уведомлением о зависимостях. Отпечаток, напечатанный

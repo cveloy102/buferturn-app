@@ -17,10 +17,11 @@
   Python, GTK/GI, Pillow, cryptography и системные помощники приходят из
   дистрибутива. Профиль GitHub digest не включает собственную политику Polkit
   или повышенного помощника.
+- **macOS.** Inter и JetBrains Mono (SIL OFL 1.1) и полные тексты лицензий включены. Swift/AppKit, CryptoKit, Security и другие системные фреймворки поставляет macOS; они не распространяются внутри DMG.
 - **Сервер.** Python 3.12 и SQLite. Сам серверный ZIP не включает установленные
   Python wheels, базовый образ, программы Docker/Caddy или сертификаты.
   Точные требования и сторонние лицензии: [server/NOTICE.md](server/NOTICE.md).
 
 [Машиночитаемая опись исходников](SBOM.source.cdx.json) не является ведомостью
 конкретного установщика. Для каждого будущего релиза снимайте SBOM именно
-из конечных APK, EXE, DEB и server bundle.
+из конечных APK, EXE, DEB, DMG и server bundle.

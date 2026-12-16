@@ -20,11 +20,11 @@
 ## Собрать установщик
 
 Требуется Windows 10/11 x64 и .NET 10 SDK на машине сборки. В примере
-версия кандидатная; для нового выпуска используют собственную пару
-`-Version` / возрастающий `-Build`.
+стабильная 1.0.0 / 10000. Для более новой версии задайте возрастающий build
+и соответствующий версии канал.
 
 ```powershell
-pwsh -File apps/windows/tools/pack_windows_setup.ps1 -Out out/windows -Version 1.0.0-rc.2 -Build 9902 -Channel rc
+pwsh -File apps/windows/tools/pack_windows_setup.ps1 -Out out/windows -Version 1.0.0 -Build 10000 -Channel stable
 ```
 
 Пакет `BuferTURN-<version>-windows-x64-setup.exe` самодостаточен. Не нужен

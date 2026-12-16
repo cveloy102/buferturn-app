@@ -6,7 +6,7 @@
     "component": {
       "type": "application",
       "name": "BuferTURN",
-      "version": "1.0.0-rc.4",
+      "version": "1.0.0",
       "licenses": [
         {
           "license": {
@@ -56,7 +56,7 @@
       "properties": [
         {
           "name": "buferturn:scope",
-          "value": "Bundled in Android, Windows, Linux"
+          "value": "Bundled in Android, Windows, Linux, macOS"
         }
       ]
     },
@@ -74,7 +74,7 @@
       "properties": [
         {
           "name": "buferturn:scope",
-          "value": "Bundled in Android/Windows; recommended distro package on Linux"
+          "value": "Bundled in Android, Windows and macOS; recommended distro package on Linux"
         }
       ]
     },
@@ -93,6 +93,18 @@
         {
           "name": "buferturn:scope",
           "value": "Windows Setup embeds x64 application and runtime; exact installed runtime patch must be verified from the built artifact."
+        }
+      ]
+    },
+    {
+      "type": "framework",
+      "bom-ref": "macos-system-frameworks",
+      "name": "Apple macOS system frameworks (AppKit/CryptoKit/Security)",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "buferturn:scope",
+          "value": "Supplied by macOS, not distributed in the DMG."
         }
       ]
     },

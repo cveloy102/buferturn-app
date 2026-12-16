@@ -1,0 +1,16 @@
+BuferTURN for macOS
+Copyright (c) 2026 BuferTURN contributors.
+Source license: MIT (see LICENSE).
+License attribution is the same as the BuferTURN project:
+https://github.com/cveloy102/buferturn-app/blob/main/LICENSE
+
+Third-party assets:
+• Inter (Inter-Display-Black and Inter-Medium) — the Inter Project Authors,
+  SIL Open Font License 1.1. Complete notice: Fonts/OFL-Inter.txt.
+  https://rsms.me/inter/
+• JetBrains Mono (JetBrainsMono-Medium) — the JetBrains Mono Project Authors,
+  SIL Open Font License 1.1. Complete notice: Fonts/OFL-JetBrainsMono.txt.
+  https://www.jetbrains.com/lp/mono/
+
+The macOS build uses only Apple system frameworks. It does not redistribute
+macOS, a separate Swift runtime, Swift Crypto, or network dependencies.
