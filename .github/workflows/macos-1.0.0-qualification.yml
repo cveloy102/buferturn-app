@@ -1,0 +1,131 @@
+name: Qualify BuferTURN macOS 1.0.0
+
+"on":
+  push:
+    branches:
+      - arm-qa/macos-1.0.0
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-1.0.0-qualification
+  cancel-in-progress: false
+
+jobs:
+  macos-arm64:
+    # Intentionally use the standard free public-repository M1 runner. Do not
+    # move this to a private/billable repository without a separate decision.
+    if: github.repository == 'cveloy102/buferturn-app' && github.event.repository.private == false && github.ref == 'refs/heads/arm-qa/macos-1.0.0'
+    runs-on: macos-15
+    timeout-minutes: 12
+    env:
+      SEALED_SOURCE_COMMIT: 'baf833dfe036f0b2e998385c898adb6efd45ca43'
+      SEALED_SOURCE_TREE: 'ceac4fc2ed858bee93447788330e13ccfe8a0f5e'
+      SEALED_MACOS_TREE: '41eac090e584c318b5abc06c94aa7bcb9d0c5e6b'
+    steps:
+      - name: Checkout the two-commit verification branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Verify the sealed parent and actual native runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SEALED_SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ && "$SEALED_SOURCE_TREE" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$(git rev-parse "$GITHUB_SHA^")" == "$SEALED_SOURCE_COMMIT" ]]
+          git switch --detach "$SEALED_SOURCE_COMMIT"
+          [[ "$(git rev-parse HEAD^{tree})" == "$SEALED_SOURCE_TREE" ]]
+          [[ "$(git rev-parse HEAD:apps/macos)" == "$SEALED_MACOS_TREE" ]]
+          [[ "$RUNNER_ARCH" == ARM64 && "$(uname -m)" == arm64 ]]
+          translated="$(sysctl -n sysctl.proc_translated 2>/dev/null || true)"
+          [[ "${translated:-0}" == 0 ]]
+          mkdir -p "$RUNNER_TEMP/buferturn-evidence"
+          {
+            echo "GitHub-hosted runner label: macos-15 (standard)"
+            echo "source commit: $SEALED_SOURCE_COMMIT"
+            echo "source tree: $SEALED_SOURCE_TREE"
+            echo "macOS subtree: $SEALED_MACOS_TREE"
+            echo "runner arch: $RUNNER_ARCH; uname: $(uname -m)"
+            sw_vers
+            swift --version
+            xcodebuild -version
+          } | tee "$RUNNER_TEMP/buferturn-evidence/macos-evidence.txt"
+
+      - name: Test production Swift targets on native ARM
+        working-directory: apps/macos
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +e
+          swift Scripts/launch-smoke.swift --probe-aqua
+          probe=$?
+          set -e
+          case "$probe" in
+            0) mode=core-and-appkit;;
+            77) mode=core-only-no-aqua;;
+            *) exit "$probe";;
+          esac
+          printf 'unit test mode: %s\n' "$mode" | tee -a "$RUNNER_TEMP/buferturn-evidence/macos-evidence.txt"
+          if [[ "$probe" == 0 ]]; then
+            bash Scripts/test.sh | tee "$RUNNER_TEMP/buferturn-unit-tests.log"
+          else
+            bash Scripts/test.sh --filter 'BuferCoreTests|HistoryVaultTests|WebLinkTests' | tee "$RUNNER_TEMP/buferturn-unit-tests.log"
+          fi
+          grep -E 'Test run with [1-9][0-9]* tests? .*passed' "$RUNNER_TEMP/buferturn-unit-tests.log" \
+            | tee -a "$RUNNER_TEMP/buferturn-evidence/macos-evidence.txt"
+          printf '%s\n' "$probe" >"$RUNNER_TEMP/buferturn-aqua"
+
+      - name: Build, mount and copy the exact Universal DMG
+        working-directory: apps/macos
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/buferturn-macos-release"
+          lab="$RUNNER_TEMP/buferturn-verified-copy"
+          image="$out/BuferTURN-1.0.0-macos-universal.dmg"
+          evidence="$RUNNER_TEMP/buferturn-evidence/macos-evidence.txt"
+          bash Scripts/build-macos.sh "$out"
+          bash Scripts/verify-macos.sh "$image" "$lab"
+          plist="$lab/BuferTURN.app/Contents/Info.plist"
+          [[ "$(plutil -extract CFBundleVersion raw "$plist")" == 10000 ]]
+          [[ "$(plutil -extract CFBundleShortVersionString raw "$plist")" == 1.0.0 ]]
+          [[ "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["source_commit"])' "$out/artifact-manifest.json")" == "$SEALED_SOURCE_COMMIT" ]]
+          {
+            echo "PASS: read-only mount, Applications link, copied app and ad hoc signature."
+            echo "PASS: CFBundleVersion=10000, short version=1.0.0."
+            cat "$lab/minimum-x86_64.txt" "$lab/minimum-arm64.txt" | grep -E 'platform|minos'
+            cat "$out/SHA256SUMS.txt"
+          } | tee -a "$evidence"
+          if [[ "$(cat "$RUNNER_TEMP/buferturn-aqua")" == 0 ]]; then
+            swift Scripts/launch-smoke.swift "$lab/BuferTURN.app" arm64 | tee -a "$evidence"
+            echo PASS >"$RUNNER_TEMP/buferturn-runtime-gate"
+          else
+            echo "SKIP: no Aqua session; ARM app launch/GUI not verified by this job." | tee -a "$evidence"
+            echo SKIP >"$RUNNER_TEMP/buferturn-runtime-gate"
+          fi
+          cat "$evidence" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Retain the verified candidate and evidence, not a release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: BuferTURN-1.0.0-macos-arm64-qualification
+          path: |
+            ${{ runner.temp }}/buferturn-macos-release/BuferTURN-1.0.0-macos-universal.dmg
+            ${{ runner.temp }}/buferturn-macos-release/SHA256SUMS.txt
+            ${{ runner.temp }}/buferturn-macos-release/artifact-manifest.json
+            ${{ runner.temp }}/buferturn-evidence/macos-evidence.txt
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+      - name: Require actual ARM app startup for release readiness
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$(cat "$RUNNER_TEMP/buferturn-runtime-gate")" != PASS ]]; then
+            echo '::error::No Aqua session, so native Mac runtime readiness was not proven. The uploaded package is diagnostic only.'
+            exit 1
+          fi
