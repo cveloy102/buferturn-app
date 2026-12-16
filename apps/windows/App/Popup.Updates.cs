@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using BuferTurn.Updates;
 
 namespace BuferTurn;
@@ -14,14 +13,18 @@ internal sealed partial class Popup
     void InitializeUpdateUi()
     {
         updateConfig = ConfiguredUpdate.Read();
-        if (updateConfig == null)
+        bool fullLayout = updateConfig != null;
+#if BUFERTURN_ISOLATED_QA
+        fullLayout |= nativeQaFullUpdateLayout;
+#endif
+        if (!fullLayout)
         {
             var info = (System.Reflection.AssemblyInformationalVersionAttribute?)Attribute.GetCustomAttribute(
                 typeof(Popup).Assembly, typeof(System.Reflection.AssemblyInformationalVersionAttribute));
             string version = (info?.InformationalVersion ?? "локальная версия").Split('+')[0];
             config.Controls.Add(Caption($"Версия {version}. Обновления в этой сборке отключены.",
                 new Rectangle(22, 369, 376, 40), Theme.Muted, Theme.Body(9), wrap: true));
-            config.AutoScrollMinSize = new Size(0, 416);
+            SetSettingsContentHeight(416);
             return;
         }
         updateBanner = Theme.Button("Обновить", new(305, 476, 105, 32), (_, _) => OpenUpdateDialog());
@@ -33,7 +36,7 @@ internal sealed partial class Popup
         updateCheck = Theme.Button("Проверить обновления", new(22, 373, 388, 44), (_, _) => _ = CheckForRelease(manual: true));
         updateCheck.TabIndex = 6;
         config.Controls.Add(updateCheck);
-        config.AutoScrollMinSize = new Size(0, 423);
+        SetSettingsContentHeight(updateCheck.Bottom + 6);
     }
 
     async Task CheckForRelease(bool manual)
@@ -78,6 +81,7 @@ internal sealed partial class Popup
 
     void OpenUpdateDialog()
     {
+        if (FocusOwnedUpdate()) return;
         if (updateConfig is not { } configuration || updateOffer is not { } offer) return;
         using var dialog = new UpdateDialog(configuration.Version.Value, offer.Version.Value,
             githubDigest: configuration.Verification == WindowsUpdateVerification.GitHubDigest);
@@ -91,9 +95,7 @@ internal sealed partial class Popup
                     progress, cancellation);
                 await client.HandoffAsync(file, path =>
                 {
-                    var psi = new ProcessStartInfo(path) { UseShellExecute = true };
-                    psi.ArgumentList.Add("--update-from");
-                    psi.ArgumentList.Add(Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+                    var psi = WindowsSetupLaunch.ForUpdate(path, Environment.ProcessId);
                     using var process = Process.Start(psi) ?? throw new InvalidOperationException("No installer process.");
                 }, cancellation);
             }
@@ -103,7 +105,7 @@ internal sealed partial class Popup
                 throw;
             }
         };
-        _ = WithOverlay(() => dialog.ShowDialog(this));
+        _ = ShowOwnedUpdateDialog(dialog);
         if (dialog.HandedOff) QuitRequested?.Invoke();
     }
 }

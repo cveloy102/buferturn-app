@@ -54,13 +54,18 @@ internal sealed partial class Popup
             return;
         }
         if (Paired && !Confirm("Локальные записи сохранятся, но ленту прежней группы больше не будет видно.",
-            "Заменить подключение?")) return;
+            "Заменить подключение?"))
+        {
+            ResetBox(code);
+            return;
+        }
 
         // Persist D before one-time consumption. On loss, the same code and device can retry safely.
         vault.Save(pairing, local, Paused, activation.Pending);
         pending = activation.Pending;
         retrySave = false;
-        ResetBox(code);
+        // A lost response must be retried with the same invitation and device.
+        // Leave the protected input in memory until success, rejection, or explicit cancellation.
         RunRemote("Подключаю устройство…", async ct =>
         {
             using var candidate = openRelay(activation.Device);
@@ -80,7 +85,11 @@ internal sealed partial class Popup
 
     void AccessDenied(bool activation)
     {
-        if (activation) pending = null; // A rejected replacement must not disconnect the active device.
+        if (activation)
+        {
+            ResetBox(code);
+            pending = null; // A rejected replacement must not disconnect the active device.
+        }
         else
         {
             ForgetFeed();

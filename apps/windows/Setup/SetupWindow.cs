@@ -128,8 +128,7 @@ internal sealed class SetupWindow : Form
         catch (Exception error)
         {
             status.ForeColor = SystemInformation.HighContrast ? SystemColors.WindowText : Error;
-            status.Text = error is UpdateRejected { Reason: "not-an-upgrade" } ? "Эта версия не новее установленной."
-                : "Не удалось завершить. Закройте BuferTURN и повторите.";
+            status.Text = SetupFeedback.Describe(error);
             primary.Text = "Повторить";
         }
         finally { cancellation = null; primary.Enabled = cancel.Enabled = true; }

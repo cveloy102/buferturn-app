@@ -23,6 +23,8 @@ static partial class Program
 
     static async Task<int> Main(string[] args)
     {
+        if (args is ["--setup-legacy-cwd", var rc2Setup, var rc3Setup, var patchedSetup])
+            return TestSetupLegacyWorkingDirectory(rc2Setup, rc3Setup, patchedSetup);
         if (args is [var mode, var oldSetup, var newSetup, var newPayload] && mode is "--setup-qa" or "--setup-qa-digest")
             return await TestSetup(oldSetup, newSetup, newPayload, githubDigest: mode == "--setup-qa-digest");
         if (args.Length != 1 && !(args.Length is 3 or 5 && args[1] == "--update-fixtures" &&
@@ -115,6 +117,30 @@ static partial class Program
         };
         for (int i = 0; i < cases.Length; i++)
             Check(Extract(cases[i].Text).SequenceEqual(cases[i].Expected), $"explicit web link fixture {i}");
+        var nonCanonicalHosts = new[]
+        {
+            "0xc0.0.2.1", "0xc0000201", "0Xc0.0x0.0x2.1", "192.0.0X2.1",
+            "192.0.2", "192.513", "3221225985", "0192.0.2.1", "192.00.2.1",
+            "192.0.0.0255", "256.0.0.1", "0x100000000", "192.0.2.1.5", "0xc0.0.2.1."
+        };
+        foreach (var host in nonCanonicalHosts)
+        {
+            Check(Extract($"https://{host}/").Length == 0, $"noncanonical IPv4 not offered: {host}");
+            Check(Extract($"HTTP://{host}:8080/a?b=1").Length == 0, $"noncanonical IPv4 with port not offered: {host}");
+        }
+        foreach (var (address, host) in new (string, string)[]
+        {
+            ("https://192.0.2.1/", "192.0.2.1"), ("http://0.0.0.0:65535/x", "0.0.0.0"),
+            ("https://255.255.255.255/", "255.255.255.255"), ("https://[2001:db8::1]:9090/foo", "[2001:db8::1]"),
+            ("https://192.0.2.1./", "192.0.2.1."),
+            ("https://0xc0.0.2.1.example.org/", "0xc0.0.2.1.example.org"),
+            ("https://0xz.example.org/", "0xz.example.org"), ("https://example.org", "example.org")
+        })
+        {
+            var result = WebLinks.Extract(address);
+            Check(result.Count == 1 && result[0].Address == address && result[0].Parsed.Host == host,
+                $"canonical URI host preserved: {host}");
+        }
         var many = string.Join(' ', Enumerable.Range(0, 12).Select(i => $"https://example.org/{i}"));
         var links = Extract(many);
         Check(links.Length == 8 && links.Last() == "https://example.org/7", "8 distinct ordered choices");

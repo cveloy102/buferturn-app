@@ -3,8 +3,8 @@
         <item name="android:windowBackground">#101010</item>
         <item name="android:statusBarColor">#101010</item>
         <item name="android:navigationBarColor">#101010</item>
-        <item name="android:colorAccent">#FF5048</item>
-        <item name="android:textColorPrimary">#EEEAE1</item>
+        <item name="android:colorAccent">#F0443E</item>
+        <item name="android:textColorPrimary">#E8E4D9</item>
         <item name="android:fontFamily">sans</item>
     </style>
 </resources>

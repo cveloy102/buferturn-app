@@ -121,9 +121,10 @@ try:
     assert light > tray_size and red > tray_size, (tray_size, light, red)
     print(f"XFCE tray supplied {tray_size}px pixmap: {light} cream and {red} red opaque pixels")
     time.sleep(.65)
-    if window():
-        x("windowactivate", "--sync", window(), "key", "Escape")
-        wait_for(lambda: not window(), "Escape did not hide the tray panel")
+    initial = window().splitlines()
+    assert len(initial) == 1, "cold launch vanished or duplicated during Xfce tray registration"
+    x("windowactivate", "--sync", initial[0], "key", "Escape")
+    wait_for(lambda: not window(), "Escape did not hide the tray panel")
     time.sleep(.3)
     if capture := os.getenv("BUFER_TEST_TRAY_CAPTURE"):
         output = Path(capture).resolve()

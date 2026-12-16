@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import sys
+import subprocess
 import time
 from unittest.mock import patch
 
@@ -41,6 +42,10 @@ def capture(name, window=None):
 app = App(application_id="io.buferturn.app")
 assert app.register(None) and not app.get_is_remote()
 Gtk.Settings.get_default().set_property("gtk-xft-dpi", int(os.environ["BUFER_TEST_DPI"]) * 1024)
+# No WM owns focus on this disposable Xvfb. Drop PointerRoot away from
+# the central fallback window before it moves to the tray corner: otherwise
+# X synthesizes a focus-out, unlike the real Xfce tray fixture.
+subprocess.run(["xdotool", "mousemove", "8", "8"], check=True, timeout=3)
 with patch("panel.Tray"):
     app.activate()  # Keep the mock host stable while taking tray-mode samples.
 ui = app.panel

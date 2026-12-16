@@ -48,6 +48,8 @@ class Panel:
         self.client = self.pending = None
         self.paused = pause_path().exists()
         self.pending_restore = link_path().exists()
+        # The unsubmitted pair exists only in the two GTK entries, never in settings.
+        self.pair_fields = None
         self.exchange = Exchange(self._changed, self._revoked)
         self.busy = False
         self.page = "feed"
@@ -172,7 +174,18 @@ class Panel:
         if self.tray_ready != ready:
             self.tray_ready = ready
             self.close_btn.set_visible(not ready)
-            self._new_window()
+            if self.x11:
+                # The SNI host often appears just after a regular menu launch.
+                # Changing XIDs during startup can make xfwm focus the obsolete
+                # window and immediately dismiss its replacement via _blur.
+                win = self.window
+                win.set_skip_taskbar_hint(ready)
+                win.set_keep_above(ready)
+                win.set_position(Gtk.WindowPosition.NONE if ready else Gtk.WindowPosition.CENTER)
+                self._position()
+            else:
+                # Wayland layer-shell roles must be chosen before mapping.
+                self._new_window()
             if not ready:
                 self.startup_fallback()  # Never expose a hidden feed on tray loss.
 
@@ -227,7 +240,8 @@ class Panel:
 
     def startup_fallback(self):
         if not self.tray_ready and not self.window.get_visible():
-            self.show_page("welcome")
+            if self.pair_fields is None:
+                self.show_page("welcome")
             self.window.show_all()
             self.window.present()
 
@@ -246,11 +260,11 @@ class Panel:
         else:
             self._watch()
 
-    def _hide(self):
+    def _hide(self, keep_pairing=False):
         self.visibility_epoch += 1
         self.exchange.hide()
         self.window.hide()
-        if self.page != "feed" or self.confirming:
+        if (self.page != "feed" or self.confirming) and not (keep_pairing and self.pair_fields):
             self.show_page("feed")
         if not self.busy:
             self.status("")
@@ -259,7 +273,12 @@ class Panel:
         if self.modal:
             return
         if self.window.get_visible() and self.tray_ready:
-            self._hide()
+            # Coming back from the app that supplied the other field is not
+            # cancellation. A deliberate tray toggle may hide, but not reset it.
+            if self.pair_fields and not self.window.is_active():
+                self.present(x, y)
+            else:
+                self._hide(keep_pairing=True)
         elif time.monotonic() - self.last_hide > 0.18:
             self.present(x, y)
 
@@ -379,6 +398,10 @@ class Panel:
         self._watch()
 
     def _clear_body(self):
+        if self.pair_fields:
+            for field in self.pair_fields:
+                field.set_text("")
+            self.pair_fields = None
         self.visibility_epoch += 1
         self.exchange.hide()
         self.listbox = None
@@ -736,14 +759,15 @@ class Panel:
             code.set_input_hints(Gtk.InputHints.NO_SPELLCHECK)
             code.set_placeholder_text("Код для этого устройства")
             form.add(code)
+            self.pair_fields = (address, code)
             remember = Gtk.CheckButton.new_with_label("Сохранить ключ в связке Linux")
             remember.set_active(True)
             form.add(remember)
 
             def submit(*_):
-                secret = code.get_text().strip()
-                code.set_text("")
-                self.connect(address.get_text().strip(), secret, remember.get_active())
+                # Keep the masked invitation for a corrected URL or keyring retry.
+                # Successful validation navigates away and _clear_body discards it.
+                self.connect(address.get_text().strip(), code.get_text().strip(), remember.get_active())
 
             activate = button("Подключить устройство", submit, "primary")
             activate.set_sensitive(not self.paused)

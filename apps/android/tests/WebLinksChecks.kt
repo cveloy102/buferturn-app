@@ -9,12 +9,24 @@ object WebLinksChecks {
         eq("http://[::1]:80/a http://localhost http://127.0.0.1 https://xn--e1afmkfd.xn--p1ai/a",
             "http://[::1]:80/a","http://localhost","http://127.0.0.1","https://xn--e1afmkfd.xn--p1ai/a")
         eq("http://a.test\r\nhttps://b.test\nhttp://c.test", "http://a.test","https://b.test","http://c.test")
-        listOf("www.a.test","ftp://a.test","data:text/html,x","javascript:https://a.test","a-https://a.test",
+        eq("https://127.0.0.1/ https://123.example/", "https://127.0.0.1/", "https://123.example/")
+        listOf("https://12345/", "https://127.1/", "https://0127.0.0.1/", "https://256.2.3.4/",
+            "https://0x7f000001/", "http://0x7f.0.0.1/", "https://429496729600/",
+            "www.a.test","ftp://a.test","data:text/html,x","javascript:https://a.test","a-https://a.test",
             "https://a.test/%0astuff","https://a.test/%5Cstuff","https://a.test/%ff%7f","https://a.test/%QG",
             "https://evil@a.test","https://a.test:","https://a.test:+2","https://a.test:65536",
             "https://a.test:0","https://a.test/-\\evil","https://a.test/\u0000evil","https://a.test/\u0080evil",
             "https://a.test/\revil","https://a.test/\tevil","https://例え.test","https://[fe80::1%25wlan0]",
             "https://a.test/" + "a".repeat(2048)).forEach { eq(it) }
+        // The shared desktop/mobile cases: reject shorthand with and without a port, keep genuine DNS names.
+        listOf("0xc0.0.2.1", "0xc0000201", "0Xc0.0x0.0x2.1", "192.0.0X2.1", "192.0.2", "192.513",
+            "3221225985", "0192.0.2.1", "192.00.2.1", "192.0.0.0255", "256.0.0.1",
+            "0x100000000", "192.0.2.1.5").forEach { host ->
+            eq("https://$host/")
+            eq("https://$host:8443/path")
+        }
+        listOf("192.0.2.1", "0.0.0.0", "255.255.255.255", "[2001:db8::1]", "0xc0.0.2.1.example.org",
+            "0xz.example.org", "example.org").forEach { host -> eq("https://$host/", "https://$host/") }
         val capped = (1..12).map { "https://a.test/$it" }
         eq(capped.joinToString(" "), *capped.take(8).toTypedArray())
         var opens = 0

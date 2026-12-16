@@ -59,6 +59,16 @@ internal sealed partial class Popup
             var state = new SimRelayState();
             var startup = new StartupRegistration(@"C:\Fixture\BuferTURN.exe", () => null, _ =>
                 throw new InvalidOperationException("The test never writes startup state."));
+            // Exercise the same per-user Run policy without reading/writing a real startup entry.
+            const string samplePath = @"C:\Program Files\BuferTURN\BuferTURN.exe";
+            object? runValue = null;
+            var run = new StartupRegistration(samplePath, () => runValue, v => runValue = v);
+            Check(run.Inspect() == StartupRegistration.State.Off && run.Toggle() == StartupRegistration.State.On);
+            Check((string?)runValue == $"\"{samplePath}\" --tray" && run.Toggle() == StartupRegistration.State.Off && runValue == null);
+            runValue = "different-copy";
+            Check(run.Toggle() == StartupRegistration.State.Other && (string?)runValue == "different-copy");
+            Check(new StartupRegistration(samplePath, () => throw new UnauthorizedAccessException(), _ =>
+                throw new InvalidOperationException()).Toggle() == StartupRegistration.State.Unavailable);
             vault.Save(null, new History());
             var fixture = new DataObject();
             fixture.SetText(text.ReadText(), TextDataFormat.UnicodeText);
@@ -112,6 +122,14 @@ internal sealed partial class Popup
                 ++count;
             }
 
+            void FocusList()
+            {
+                // A hidden test desktop lacks foreground activation; selection must still be real.
+                ui.ActiveControl = ui.list;
+                ui.list.Select();
+                Check(ui.list.Focused);
+            }
+
             void SaveFrame(string file, Control form)
             {
                 if (captureDirectory == null) return;
@@ -160,6 +178,25 @@ internal sealed partial class Popup
                 Check(Press(Keys.Control | Keys.V) && reads == 0);
                 ui.paste.PerformClick();
                 Check(ui.settings && ui.code.UseSystemPasswordChar && state.Requests == 0);
+                // Fetching the two parts in either order must survive a tray round-trip.
+                ui.code.Text = FixtureInvitation;
+                ui.Hide();
+                ui.ToggleFromTray(new Point(800, 600));
+                Check(ui.settings && ui.code.Text == FixtureInvitation && ui.code.UseSystemPasswordChar);
+                Check(!File.Exists(Path.Combine(folder, "history.dpapi")));
+                Check(Press(Keys.Escape) && !ui.settings && ui.code.TextLength == 0 && !ui.code.CanUndo);
+                ui.Open(settings: true);
+                ui.server.Text = pair.Server;
+                ui.Hide();
+                ui.ToggleFromTray(new Point(800, 600));
+                Check(ui.settings && ui.server.Text == pair.Server && ui.code.TextLength == 0);
+                ui.code.Text = FixtureInvitation;
+                ui.Hide();
+                ui.Open(settings: true);
+                Check(ui.settings && ui.server.Text == pair.Server && ui.code.Text == FixtureInvitation);
+                ui.gear.PerformClick();
+                Check(!ui.settings && ui.code.TextLength == 0 && !ui.code.CanUndo);
+                ui.Open(settings: true);
                 ui.server.Text = "http://example.invalid/";
                 ui.code.Text = FixtureInvitation;
                 ui.connect.PerformClick();
@@ -170,18 +207,47 @@ internal sealed partial class Popup
                 Check(!ui.Paired && state.Requests == 0); // Never import a dt2 token.
 
                 stage = 4;
+                state.Denied = true;
+                ui.code.Text = FixtureInvitation;
+                ui.connect.PerformClick();
+                await Wait(() => ui.active == null);
+                Check(!ui.Paired && ui.code.TextLength == 0 && !ui.code.CanUndo && vault.Load().Pending == null);
+                state.Denied = false;
+                state.BlockRequests = true;
+                ui.code.Text = FixtureInvitation;
+                ui.connect.PerformClick();
+                await Wait(() => ui.active != null);
+                Check(ui.server.ReadOnly && ui.code.ReadOnly && !ui.openArchive.Enabled);
+                Check(Press(Keys.Escape));
+                await Wait(() => ui.active == null);
+                Check(ui.code.TextLength == 0 && !ui.code.CanUndo && !ui.Paired && !ui.code.ReadOnly && !ui.server.ReadOnly);
+                state.BlockRequests = false;
                 state.DropActivationReply = true;
                 ui.code.Text = FixtureInvitation;
                 ui.connect.PerformClick();
                 await Wait(() => ui.active == null);
                 var retry = vault.Load();
-                Check(retry.Pending != null && retry.Pairing == null && ui.code.TextLength == 0);
+                Check(retry.Pending != null && retry.Pairing == null && ui.code.Text == FixtureInvitation);
                 Check(ui.note.Text.Contains("Повторите", StringComparison.Ordinal));
+                ui.Hide();
+                ui.ToggleFromTray(new Point(800, 600));
+                Check(ui.settings && ui.server.Text == pair.Server && ui.code.Text == FixtureInvitation);
+                // No raw invitation in the DPAPI snapshot. A fresh process has no input draft.
+                var decrypted = ProtectedData.Unprotect(File.ReadAllBytes(Path.Combine(folder, "history.dpapi")), null,
+                    DataProtectionScope.CurrentUser);
+                try { Check(decrypted.AsSpan().IndexOf(Encoding.ASCII.GetBytes(FixtureInvitation)) < 0); }
+                finally { CryptographicOperations.ZeroMemory(decrypted); }
+                using (var restarted = new Popup(vault, () => throw new InvalidOperationException(), _ => { },
+                    _ => throw new InvalidOperationException(), startup))
+                {
+                    restarted.ShowPage(Page.Settings);
+                    Check(restarted.code.TextLength == 0 && restarted.server.Text == pair.Server);
+                }
                 state.DropActivationReply = false;
-                ui.code.Text = FixtureInvitation;
                 ui.connect.PerformClick();
                 await Wait(() => ui.active == null && ui.refreshing == null && ui.feedState == FeedState.Current);
                 Check(ui.Paired && ui.page == Page.Feed && ui.feedTimer.Enabled && ui.feed.Length == 0);
+                Check(ui.code.TextLength == 0 && !ui.code.CanUndo);
                 Check(vault.Load().Pairing?.Code == retry.Pending?.Device.Code && vault.Load().Pending == null);
                 Check(reads == 0 && writes == 0 && state.Uploads == 0);
                 Check(ui.empty.Visible && !ui.list.Visible);
@@ -232,7 +298,7 @@ internal sealed partial class Popup
 
                 stage = 7;
                 ui.list.SelectedIndex = 0;
-                ui.list.Focus();
+                FocusList();
                 SaveFrame("03-shared-feed.png", ui);
                 if (captureDirectory != null) Check(CaptureNative(ui, Path.Combine(captureDirectory, "native-03-shared-feed.png"), ui.gear));
                 Check(Press(Keys.Control | Keys.C) && writes == 1 && copied!.SameContent(peer) && !ui.Visible);
@@ -256,7 +322,7 @@ internal sealed partial class Popup
                 stage = 8;
                 var pngIndex = Array.FindIndex(ui.feed, f => f.Clip.Kind == ClipType.Png);
                 ui.list.SelectedIndex = pngIndex;
-                ui.list.Focus();
+                FocusList();
                 Check(Press(Keys.Apps) && ui.rowMenu.Visible && ui.menuSave.Visible && ui.menuCopy.Visible);
                 SaveFrame("05-context-menu.png", ui.rowMenu);
                 ui.rowMenu.Close();
@@ -329,7 +395,7 @@ internal sealed partial class Popup
                 var blockedLink = Entry.New(Clip.FromText("https://user@example.org/file"));
                 ui.list.ShowItems([single, multiple, blockedLink]);
                 ui.list.SelectedIndex = 0;
-                ui.list.Focus();
+                FocusList();
                 Check(ui.list.GetItemText(ui.list.Items[0])?.Contains("Ctrl+Enter", StringComparison.Ordinal) == true);
                 Check(ui.list.SelectedLinks.Count == 1 && opened.Count == 0);
                 var accessibleList = ui.list.AccessibilityObject;
@@ -391,7 +457,7 @@ internal sealed partial class Popup
                 ui.empty.Visible = false;
                 ui.list.ShowItems([single]);
                 ui.list.SelectedIndex = 0;
-                ui.list.Focus();
+                FocusList();
                 var row = ui.list.GetItemRectangle(0);
                 typeof(HistoryList).GetMethod("OnMouseDoubleClick", BindingFlags.Instance | BindingFlags.NonPublic)!
                     .Invoke(ui.list, [new MouseEventArgs(MouseButtons.Left, 2, row.Left + ui.list.LogicalToDeviceUnits(80),

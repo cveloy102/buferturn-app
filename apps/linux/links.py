@@ -1,5 +1,5 @@
 """Recognize conservative browser links locally; never perform I/O while parsing."""
-from ipaddress import IPv6Address
+from ipaddress import IPv4Address, IPv6Address
 import re
 from urllib.parse import urlsplit
 
@@ -32,6 +32,10 @@ def web_url(value):
             if split.hostname.endswith("..") or len(host) > 253 or not all(
                     LABEL.fullmatch(label) for label in host.split(".")):
                 return None
+            # Browsers may reinterpret short, octal, hexadecimal, or integer
+            # forms as a different IPv4 host. Accept canonical dotted decimal only.
+            if all(re.fullmatch(r"[0-9]+|0x[0-9a-f]*", part) for part in host.split(".")):
+                IPv4Address(host)
         return split.scheme + value[value.index(":"):]
     except (ValueError, TypeError):
         return None

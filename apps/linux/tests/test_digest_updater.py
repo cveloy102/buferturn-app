@@ -38,6 +38,9 @@ def make_deb(tmp, package="buferturn", ver="1.0.0~rc.3", arch="all", build="9903
     stage = tmp / "package"
     control = stage / "DEBIAN/control"
     control.parent.mkdir(parents=True, exist_ok=True)
+    # dpkg-deb requires >= 0755 even if the caller uses umask 077.
+    # This fixture is wholly contained in the private temporary directory.
+    control.parent.chmod(0o755)
     control.write_text(f"Package: {package}\nVersion: {ver}\nArchitecture: {arch}\n"
                        "Maintainer: Fixture <fixture@example.invalid>\nDescription: disposable test archive\n"
                        + (f"X-Buferturn-Build: {build}\n" if build is not None else ""))

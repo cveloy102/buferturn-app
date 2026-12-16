@@ -10,6 +10,8 @@ internal static class Program
     {
 #if BUFERTURN_ISOLATED_QA
         if (args is ["--smoke-station", var reportPath]) return Popup.TestOsClipboardOffline(reportPath);
+        if (args is ["--qa-native-update-geometry", var proof]) return Popup.NativeUpdateProof(proof, standardDpi: false);
+        if (args is ["--qa-native-update-geometry-96", var proof96]) return Popup.NativeUpdateProof(proof96, standardDpi: true);
 #endif
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         if (args is ["--smoke-capture-96", var standardDpi])
@@ -93,11 +95,7 @@ internal sealed class TrayContext : ApplicationContext
         tray = new NotifyIcon { Text = name, Icon = icon, ContextMenuStrip = menu, Visible = true };
         tray.MouseClick += (_, e) =>
         {
-            if (e.Button == MouseButtons.Left)
-            {
-                if (popup.Visible) popup.Hide();
-                else popup.Open(at: Cursor.Position);
-            }
+            if (e.Button == MouseButtons.Left) popup.ToggleFromTray(Cursor.Position);
         };
         popup.QuitRequested += ExitThread;
         popup.Copied += () =>

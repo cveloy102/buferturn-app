@@ -8,7 +8,7 @@ if (str(home) != os.getenv("XDG_RUNTIME_DIR") or home / "data" != Path(os.enviro
         or "xvfb-run." not in os.getenv("XAUTHORITY", "") or not os.getenv("DBUS_SESSION_BUS_ADDRESS")):
     raise SystemExit("Run via smoke.sh only")
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(os.environ["BUFER_TEST_LAUNCHER"]).resolve().parent))
 from history import persistent_history
 from sync import Clip
 

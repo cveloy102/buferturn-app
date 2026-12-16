@@ -2,34 +2,13 @@
 # Optional deeper validation on an actual Xfce panel and headless wlroots/Sway.
 set -eu
 cd "$(dirname "$0")/.."
-sandbox=$(mktemp -d)
-# dbus-run-session stops the bus before the auto-activated xfconfd
-# finishes writing its final XML. Never race that write, retry only this
-# disposable test directory's teardown, and propagate any persistent error.
-cleanup() {
-    for delay in 0.1 0.2 0.4 0.8; do
-        sleep "$delay"
-        rm -rf -- "$sandbox" 2>/dev/null && return 0
-    done
-    rm -rf -- "$sandbox"
-}
-trap cleanup EXIT
 export GIO_USE_VFS=local GTK_USE_PORTAL=0 GIO_USE_VOLUME_MONITOR=unix
 unset DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET DBUS_SESSION_BUS_ADDRESS XAUTHORITY GNOME_KEYRING_CONTROL
 unset GDK_SCALE GDK_DPI_SCALE GTK_MODULES GTK_PATH SWAYSOCK SESSION_MANAGER XDG_CURRENT_DESKTOP
-export HOME="$sandbox" XDG_DATA_HOME="$sandbox/data" XDG_CONFIG_HOME="$sandbox/config"
-export XDG_CACHE_HOME="$sandbox/cache" XDG_RUNTIME_DIR="$sandbox" NO_AT_BRIDGE=1
-export GSETTINGS_BACKEND=memory BUFER_TEST_LAUNCHER=./buferturn
+. ./tests/select-package.sh
+export NO_AT_BRIDGE=1
+export GSETTINGS_BACKEND=memory
 export G_DEBUG=fatal-criticals
-if [ "${BUFER_TEST_SYSTEM_INSTALL:-0}" = 1 ]; then
-    export BUFER_TEST_LAUNCHER=/usr/bin/buferturn
-    case "$("$BUFER_TEST_LAUNCHER" --version)" in "BuferTURN 1.0.0-rc.2"|"BuferTURN 1.0.0-rc.3") ;; *) exit 1 ;; esac
-elif [ -e dist/BuferTURN-1.0.0-rc.2-linux-all.deb ]; then
-    dpkg-deb -x dist/BuferTURN-1.0.0-rc.2-linux-all.deb "$sandbox/package"
-    export BUFER_TEST_LAUNCHER="$sandbox/package/usr/bin/buferturn"
-    export PATH="$sandbox/package/usr/bin:$PATH"
-    export XDG_DATA_DIRS="$sandbox/package/usr/share:/usr/local/share:/usr/share"
-fi
 case "${1:-}" in
     xfce)
         export GDK_BACKEND=x11 XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=XFCE

@@ -9,7 +9,7 @@ internal sealed class UpdateDialog : Form
     readonly Label message;
     readonly ProgressBar bar;
     CancellationTokenSource? operation;
-    readonly bool preview;
+    readonly bool preview, githubDigest;
     public bool HandedOff { get; private set; }
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Func<IProgress<int>,CancellationToken,Task>? OnDownload { private get; set; }
@@ -17,6 +17,7 @@ internal sealed class UpdateDialog : Form
     public UpdateDialog(string from, string to, bool preview = false, bool githubDigest = false)
     {
         this.preview = preview;
+        this.githubDigest = githubDigest;
         AutoScaleDimensions = new SizeF(96,96);
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(458, 243);
@@ -42,6 +43,9 @@ internal sealed class UpdateDialog : Form
             Theme.ButtonKind.Primary);
         Controls.AddRange([tag, heading, message, bar, cancel, primary]);
         AcceptButton = primary; CancelButton = cancel;
+        // Set explicitly: Escape invokes the action, but must not imply
+        // DialogResult.Cancel while a download is still being cancelled.
+        cancel.DialogResult = DialogResult.None;
         Disposed += (_, _) => { tag.Font.Dispose(); heading.Font.Dispose(); message.Font.Dispose(); };
         FormClosing += (_, e) => { if (operation != null && !HandedOff) { e.Cancel = true; operation.Cancel(); } };
     }
@@ -136,7 +140,7 @@ internal sealed class UpdateDialog : Form
         primary.Enabled = false;
         bar.Visible = true;
         bar.Value = 0;
-        message.Text = "Загружаю и проверяю подпись и файл…";
+        message.Text = githubDigest ? "Загружаю установщик и проверяю SHA-256…" : "Загружаю и проверяю подпись и файл…";
         message.ForeColor = Theme.Muted;
         try
         {

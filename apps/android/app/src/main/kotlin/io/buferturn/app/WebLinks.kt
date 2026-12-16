@@ -8,6 +8,7 @@ internal object WebLinks {
     private val escapes = Regex("%([0-9A-Fa-f]{2})")
     private val label = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
     private val port = Regex("[0-9]{1,5}")
+    private val hexPart = Regex("0[xX][a-fA-F0-9]*")
 
     fun extract(text: String): List<String> {
         if (text.indices.any { index ->
@@ -71,8 +72,11 @@ internal object WebLinks {
             val name = host.removeSuffix(".")
             val labels = name.split(".")
             if (name.length !in 1..253 || labels.any { !label.matches(it) }) return null
-            if (labels.size == 4 && labels.all { it.all(Char::isDigit) } &&
-                labels.any { (it.length > 1 && it.startsWith('0')) || (it.toIntOrNull() ?: -1) !in 0..255 }) return null
+            // Do not let a browser reinterpret shorthand, hexadecimal or octal hosts as IPv4.
+            if (labels.all { it.all(Char::isDigit) || hexPart.matches(it) } &&
+                (labels.size != 4 || labels.any {
+                    (it.length > 1 && it.startsWith('0')) || (it.toIntOrNull() ?: -1) !in 0..255
+                })) return null
         }
         if (escapes.findAll(normalized).any {
             val code = it.groupValues[1].toInt(16)

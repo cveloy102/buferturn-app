@@ -238,6 +238,8 @@ internal sealed partial class Popup
             if (IsDisposed || Disposing) return;
             if (ex is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden })
                 AccessDenied(activation);
+            else if (activation && cancelRequested && ex is OperationCanceledException)
+                Status("Подключение отменено. Для повтора введите код заново.", true);
             else if (activation && ex is HttpRequestException { StatusCode: null } or OperationCanceledException)
                 Status("Ответ не получен. Повторите с тем же одноразовым кодом.", true);
             else Report(ex, network: true, mutation);
@@ -257,6 +259,7 @@ internal sealed partial class Popup
     void CancelNetwork()
     {
         cancelRequested = true;
+        if (settings) ResetBox(code);
         active?.Cancel();
     }
 
@@ -298,6 +301,7 @@ internal sealed partial class Popup
     {
         if (disposing)
         {
+            if (!code.IsDisposed && code.TextLength != 0) ResetBox(code);
             active?.Cancel();
             refreshing?.Cancel();
             feedTimer.Dispose();

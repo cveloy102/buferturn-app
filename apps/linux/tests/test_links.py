@@ -22,6 +22,21 @@ class WebLinksTest(TestCase):
         self.assertEqual(find_links("http://x.test http://x.test http://y.test"), (
             "http://x.test", "http://y.test"))
 
+    def test_numeric_hosts_require_canonical_dotted_decimal(self):
+        opener = Mock()
+        for host in ("12345", "127.1", "0127.0.0.1", "256.2.3.4", "0x7F000001",
+                     "0x7f.0.0.1", "1.2.3.4.5", "1.2.00.4"):
+            url = f"https://{host}/"
+            with self.subTest(host=host):
+                self.assertIsNone(web_url(url))
+                self.assertEqual(find_links(url), ())
+                self.assertFalse(open_link(url, opener))
+        opener.assert_not_called()
+        for host in ("127.0.0.1", "127.0.0.1.", "0.0.0.0", "255.255.255.255",
+                     "123.example.org", "0x1.example.org", "localhost", "[::1]"):
+            url = f"https://{host}:8443/path"
+            self.assertEqual(find_links(url), (url,))
+
     def test_invalid_or_non_web_are_never_actions(self):
         denied = (
             "javascript:alert(1)", "file:///tmp/readme", "intent://x.test/#Intent;",

@@ -6,7 +6,11 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.TextUtils
+import android.text.style.ForegroundColorSpan
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -24,10 +28,11 @@ import kotlin.math.roundToInt
 
 internal const val PAPER = 0xff101010.toInt()
 internal const val INK = 0xffe8e4d9.toInt()
-internal const val MUTED = 0xffa9a49b.toInt()
+internal const val MUTED = 0xffaaa79f.toInt()
 internal const val ACTION = 0xfff0443e.toInt()
-internal const val CARD = 0xff1a1918.toInt()
-internal const val EDGE = 0xff34312f.toInt()
+internal const val CORAL = 0xffff655f.toInt()
+internal const val CARD = 0xff181818.toInt()
+internal const val EDGE = 0xff353535.toInt()
 internal const val ERROR_BG = 0xff38231d.toInt()
 internal const val FILL = ViewGroup.LayoutParams.MATCH_PARENT
 internal const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -59,6 +64,36 @@ internal fun Context.label(value: CharSequence, size: Int = 14, color: Int = INK
         typeface = inter(if (bold) "inter_semibold" else "inter_regular")
     }
 
+// Match the native desktop wordmark: the accent is a baseline glyph, not a link underline.
+internal fun Context.brandHeader(): LinearLayout {
+    val title = "BuferTURN"
+    val spoken = if (packageName.endsWith(".qa")) "$title · QA" else title
+    val mark = SpannableString(title + "_" + spoken.removePrefix(title)).apply {
+        setSpan(ForegroundColorSpan(ACTION), title.length, title.length + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+    return LinearLayout(this).also { block ->
+        block.orientation = LinearLayout.VERTICAL
+        block.add(label("[ БУФЕР ОБМЕНА / ANDROID ]", 10, CORAL).apply {
+            typeface = inter("jetbrains_mono_medium")
+            includeFontPadding = false
+            letterSpacing = .06f
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            setSingleLine()
+            ellipsize = TextUtils.TruncateAt.END
+        })
+        block.add(label(mark, 31).apply {
+            typeface = inter("inter_display_black")
+            includeFontPadding = false
+            contentDescription = spoken
+            if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+            setSingleLine()
+            letterSpacing = -.005f
+            setAutoSizeTextTypeUniformWithConfiguration(16, 31, 1, TypedValue.COMPLEX_UNIT_SP)
+            ellipsize = TextUtils.TruncateAt.END
+        }, 3)
+    }
+}
+
 internal fun Context.button(value: String, prominent: Boolean = false, click: () -> Unit) =
     Button(this).apply {
         text = value
@@ -71,7 +106,8 @@ internal fun Context.button(value: String, prominent: Boolean = false, click: ()
         minWidth = 0
         minimumWidth = 0
         setPadding(dp(12), 0, dp(12), 0)
-        background = ripple(if (prominent) ACTION else CARD, 12, if (prominent) null else EDGE)
+        backgroundTintList = null
+        background = ripple(if (prominent) ACTION else CARD, 9, if (prominent) null else EDGE)
         setOnClickListener { click() }
     }
 
@@ -95,6 +131,8 @@ internal class FeedAdapter(
         notifyDataSetChanged()
     }
 
+    fun entryAt(index: Int) = entries.getOrNull(index)
+    fun indexOf(id: String?) = entries.indexOfFirst { it.id == id }
     override fun getCount() = entries.size
     override fun getItem(position: Int) = entries[position]
     override fun getItemId(position: Int) = UUID.fromString(entries[position].id).mostSignificantBits

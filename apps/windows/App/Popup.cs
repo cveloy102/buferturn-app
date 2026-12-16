@@ -30,6 +30,7 @@ internal sealed partial class Popup : Form
     bool archive => page == Page.Archive;
     int overlays;
 #if BUFERTURN_ISOLATED_QA
+    readonly bool nativeQaFullUpdateLayout;
     bool keepOpenDuringLiveQa;
 #endif
     bool retrySave, cancelRequested;
@@ -59,8 +60,15 @@ internal sealed partial class Popup : Form
 
     internal Popup(Vault vault, Func<Clip> read, Action<Clip> write, Func<Pairing, Relay> openRelay,
         StartupRegistration startup, FeedSchedule? schedule = null, Func<IWin32Window, string?>? choosePng = null,
-        Func<bool>? clipboardFocus = null, Action<WebLink>? openWebLink = null)
+        Func<bool>? clipboardFocus = null, Action<WebLink>? openWebLink = null
+#if BUFERTURN_ISOLATED_QA
+        , bool nativeQaFullUpdateLayout = false
+#endif
+        )
     {
+#if BUFERTURN_ISOLATED_QA
+        this.nativeQaFullUpdateLayout = nativeQaFullUpdateLayout;
+#endif
         this.vault = vault;
         this.read = read;
         this.write = write;
@@ -96,7 +104,7 @@ internal sealed partial class Popup : Form
 
         // WinForms transparent labels repaint their parent, not neighboring controls.
         // Give the kicker/title and Settings button disjoint native HWND rectangles.
-        kicker = Caption("[ БУФЕР ОБМЕНА / WINDOWS ]", new(22, 11, HeaderTextRight - 22, 22), Theme.Accent, Theme.Mono(8.4f));
+        kicker = Caption("[ БУФЕР ОБМЕНА / WINDOWS ]", new(22, 11, HeaderTextRight - 22, 22), Theme.Coral, Theme.Mono(8.4f));
         title = new CaptionLabel
         {
             Text = "BuferTURN", MarkAccent = true, AccessibleName = "BuferTURN",
@@ -194,6 +202,10 @@ internal sealed partial class Popup : Form
         sheet.ResumeLayout(true);
         ResumeLayout(true);
 
+        DpiChanged += (_, _) =>
+        {
+            if (IsHandleCreated && !Disposing && !IsDisposed) BeginInvoke(ReanchorPage);
+        };
         Deactivate += (_, _) => CheckDeactivate();
         VisibleChanged += (_, _) =>
         {
@@ -204,7 +216,8 @@ internal sealed partial class Popup : Form
                 StartOrStopFeed();
                 rowMenu.Close();
                 linkPicker.Close();
-                ResetBox(code);
+                // Losing focus while fetching the second field is not a cancellation.
+                // Keep the masked control itself, never a second string or persisted draft.
                 ResetBox(archiveSearch);
             }
         };
@@ -212,6 +225,7 @@ internal sealed partial class Popup : Form
         {
             if (e.CloseReason != CloseReason.UserClosing) return;
             e.Cancel = true;
+            if (settings) ResetBox(code); // Alt+F4 is explicit, unlike focus loss.
             Hide();
         };
     }
@@ -232,7 +246,7 @@ internal sealed partial class Popup : Form
         if (!IsHandleCreated || Disposing || IsDisposed) return;
         BeginInvoke(() =>
         {
-            if (Visible && overlays == 0 && !rowMenu.Visible && !linkPicker.Visible && ActiveForm != this && !ContainsFocus) Hide();
+            if (Visible && overlays == 0 && activeUpdateDialog == null && !rowMenu.Visible && !linkPicker.Visible && ActiveForm != this && !ContainsFocus) Hide();
         });
     }
 
@@ -294,16 +308,25 @@ internal sealed partial class Popup : Form
         {
             if (!Wrap)
             {
-                Theme.DrawText(e.Graphics, Text, Font, ForeColor,
-                    Rectangle.FromLTRB(Padding.Left, Padding.Top, Width - Padding.Right, Height - Padding.Bottom), Align);
                 if (MarkAccent)
                 {
-                    float x = e.Graphics.MeasureString(Text, Font, int.MaxValue, StringFormat.GenericTypographic).Width;
-                    int y = Height - LogicalToDeviceUnits(15);
+                    // One typographic baseline, two ink colors. Mixing GDI+ default
+                    // padding and typographic measurement put the old block under N.
+                    using var style = new StringFormat(StringFormat.GenericTypographic)
+                    {
+                        LineAlignment = StringAlignment.Center
+                    };
+                    using var ink = new SolidBrush(ForeColor);
                     using var mark = new SolidBrush(Theme.Accent);
-                    e.Graphics.FillRectangle(mark, Math.Min(x + 2, Width - LogicalToDeviceUnits(17)), y,
-                        LogicalToDeviceUnits(15), LogicalToDeviceUnits(3));
+                    e.Graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                    var origin = new PointF(LogicalToDeviceUnits(5), Height / 2f);
+                    e.Graphics.DrawString(Text, Font, ink, origin, style);
+                    origin.X += e.Graphics.MeasureString(Text, Font, PointF.Empty, style).Width;
+                    e.Graphics.DrawString("_", Font, mark, origin, style);
+                    return;
                 }
+                Theme.DrawText(e.Graphics, Text, Font, ForeColor,
+                    Rectangle.FromLTRB(Padding.Left, Padding.Top, Width - Padding.Right, Height - Padding.Bottom), Align);
                 return;
             }
             using var brush = new SolidBrush(ForeColor);
@@ -374,13 +397,16 @@ internal sealed partial class Popup : Form
 
     public void Open(bool settings = false, Point? at = null)
     {
+        if (FocusOwnedUpdate()) return;
         Do(Expire);
         if (active == null)
         {
             if (!Visible) Status("");
-            ShowPage(settings ? Page.Settings : Page.Feed);
+            bool resumeDraft = !Visible && this.settings &&
+                (code.TextLength != 0 || server.Text != (pairing?.Server ?? pending?.Device.Server ?? ""));
+            ShowPage(settings || resumeDraft ? Page.Settings : Page.Feed);
         }
-        var work = Screen.FromPoint(at ?? Cursor.Position).WorkingArea;
+        var work = WorkAreaFor(at ?? Cursor.Position);
         var point = at ?? new Point(work.Right - 1, work.Bottom);
         AutoScrollPosition = Point.Empty;
         AnchorPopup(point, work);
@@ -392,14 +418,6 @@ internal sealed partial class Popup : Form
         _ = CheckForRelease(manual: false);
     }
 
-    void AnchorPopup(Point point, Rectangle work)
-    {
-        var size = LogicalToDeviceUnits(new Size(PanelWidth, PanelHeight));
-        var target = PanelPlacement.At(point, work, size, LogicalToDeviceUnits(8));
-        Bounds = target;
-        sheet.Size = new Size(size.Width, Math.Max(LogicalToDeviceUnits(435), target.Height));
-        SetCardGeometry();
-    }
 
     void SetCardGeometry()
     {
@@ -495,6 +513,7 @@ internal sealed partial class Popup : Form
         archiveSearch.Visible = archive;
         home.Visible = !settings;
         config.Visible = settings;
+        ReanchorPage();
         Redraw();
         StartOrStopFeed(eager: page == Page.Feed);
         FocusDefault();
@@ -522,6 +541,8 @@ internal sealed partial class Popup : Form
             : feedState == FeedState.Stale && feed.Length != 0 ? "Нет связи. Показаны последние записи." : PasteHelp;
         privacy.Text = archive ? "ТОЛЬКО НА ЭТОМ ПК · DPAPI" : "ЗАШИФРОВАНО · ТОЛЬКО ВАША ГРУППА";
         gear.Text = active != null ? "Отменить" : page == Page.Feed ? "Настройки" : "Назад";
+        server.ReadOnly = code.ReadOnly = active != null;
+        openArchive.Enabled = active == null;
         connect.Enabled = active == null;
         forget.Enabled = active == null && (Paired || pending != null);
         pauseSwitch.Enabled = active == null;

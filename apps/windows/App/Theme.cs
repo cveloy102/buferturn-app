@@ -15,6 +15,7 @@ internal static class Theme
     public static Color Pick => HighContrast ? SystemColors.Highlight : Color.FromArgb(0x24, 0x22, 0x20);
     public static Color Line => HighContrast ? SystemColors.WindowText : Color.FromArgb(0x35, 0x35, 0x35);
     public static Color Accent => HighContrast ? SystemColors.Highlight : Color.FromArgb(0xF0, 0x44, 0x3E);
+    public static Color Coral => HighContrast ? SystemColors.Highlight : Color.FromArgb(0xFF, 0x65, 0x5F);
     public static Color AccentInk => HighContrast ? SystemColors.HighlightText : Color.FromArgb(0x10, 0x10, 0x10);
     public static Color Mint => HighContrast ? SystemColors.WindowText : Color.FromArgb(0x8C, 0xDB, 0xAD);
     public static Color Danger => HighContrast ? SystemColors.WindowText : Color.FromArgb(0xFF, 0x9B, 0x91);
@@ -128,7 +129,7 @@ internal static class Theme
             int U(int n) => LogicalToDeviceUnits(n);
             var border = new Rectangle(1, 1, Width - 3, Height - 3);
             var primary = kind == ButtonKind.Primary && Enabled;
-            var fill = primary ? (pressed || hovering ? ColorBlend(Accent, Back, .11) : Accent)
+            var fill = primary ? (pressed || hovering ? Coral : Accent)
                 : !Enabled || kind == ButtonKind.Quiet && !hovering ? Back : pressed || hovering ? Pick : Card;
             var ink = !Enabled ? Muted : primary ? AccentInk : kind == ButtonKind.Risk ? Danger : Ink;
             var outline = Focused ? (primary ? Ink : Accent) : primary ? Accent
@@ -144,10 +145,6 @@ internal static class Theme
         }
     }
 
-    static Color ColorBlend(Color front, Color back, double opacity) => Color.FromArgb(
-        (int)(front.R * (1 - opacity) + back.R * opacity),
-        (int)(front.G * (1 - opacity) + back.G * opacity),
-        (int)(front.B * (1 - opacity) + back.B * opacity));
 }
 
 internal sealed partial class HistoryList : Control

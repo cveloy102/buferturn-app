@@ -19,12 +19,13 @@ fi
 mkdir -p "$output"
 candidate=rc.2
 if [ "$#" -gt 0 ]; then
-    [ "$#" -eq 2 ] && [ "$1" = --candidate ] || { echo "Usage: $0 [--candidate rc.2|rc.3]" >&2; exit 2; }
+    [ "$#" -eq 2 ] && [ "$1" = --candidate ] || { echo "Usage: $0 [--candidate rc.2|rc.3|rc.4]" >&2; exit 2; }
     candidate=$2
 fi
 case "$candidate" in
     rc.2) build=9902 ;;
     rc.3) build=9903 ;;
+    rc.4) build=9904 ;;
     *) echo 'Unsupported closed candidate' >&2; exit 2 ;;
 esac
 display_version="1.0.0-$candidate"
@@ -51,6 +52,18 @@ if [ "$update_mode" = off ]; then
     install -m 0755 apply-deb-update "$stage/usr/lib/buferturn/apply-deb-update"
 fi
 install -m 0644 feed.py links.py exchange.py widgets.py desktop.py history.py menu.py panel.py sync.py tray.py vault.py preferences.py style.css "$stage/usr/lib/buferturn/"
+# Timestamp-based .pyc validation uses whole seconds and source size. RC.2
+# and RC.3 have equally long version strings; a shared SOURCE_DATE_EPOCH can
+# therefore resurrect an older build in a writable installation. Give *all*
+# modules a reproducible build-specific mtime, below dpkg's timestamp clamp.
+# Anchor at the start of the 2026 release year, not the current build clock.
+module_stamp=$((1767225600 + build))
+if [ "$module_stamp" -gt "$SOURCE_DATE_EPOCH" ]; then
+    # Also support a deliberately older source epoch in reproducibility tests.
+    module_stamp=$((SOURCE_DATE_EPOCH - build))
+    [ "$module_stamp" -ge 0 ] || { echo "SOURCE_DATE_EPOCH too early" >&2; exit 2; }
+fi
+touch --date="@$module_stamp" "$stage/usr/lib/buferturn/"*.py
 install -m 0755 buferturn "$stage/usr/lib/buferturn/buferturn"
 install -d "$stage/usr/lib/buferturn/fonts"
 install -m 0644 fonts/Inter*.ttf "$stage/usr/lib/buferturn/fonts/"

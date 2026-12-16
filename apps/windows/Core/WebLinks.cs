@@ -115,8 +115,7 @@ public static class WebLinks
         if (hostname.IsEmpty || hostname.Length > 253) return false;
         if (hostname[^1] == '.') hostname = hostname[..^1];
         if (hostname.IsEmpty) return false;
-        bool numeric = true;
-        foreach (char c in hostname) numeric &= char.IsAsciiDigit(c) || c == '.';
+        bool allNumeric = true, canonicalIpv4 = true;
         int labels = 0;
         while (!hostname.IsEmpty)
         {
@@ -125,14 +124,30 @@ public static class WebLinks
             if (label.Length is < 1 or > 63 || !char.IsAsciiLetterOrDigit(label[0]) || !char.IsAsciiLetterOrDigit(label[^1]))
                 return false;
             foreach (char c in label) if (!char.IsAsciiLetterOrDigit(c) && c != '-') return false;
-            if (numeric && (label.Length > 1 && label[0] == '0' ||
-                !byte.TryParse(label, NumberStyles.None, CultureInfo.InvariantCulture, out _)))
-                return false;
+            // System.Uri and browsers also accept some shortened, octal and hex IPv4 forms.
+            // Treat a fully numeric hostname as IPv4, but only offer the canonical spelling.
+            if (allNumeric)
+            {
+                allNumeric = NumericHostLabel(label);
+                canonicalIpv4 &= (label.Length == 1 || label[0] != '0') &&
+                    byte.TryParse(label, NumberStyles.None, CultureInfo.InvariantCulture, out _);
+            }
             labels++;
-            if (dot < 0) return !numeric || labels == 4;
+            if (dot < 0) return !allNumeric || (labels == 4 && canonicalIpv4);
             hostname = hostname[(dot + 1)..];
         }
         return false;
+    }
+
+    static bool NumericHostLabel(ReadOnlySpan<char> label)
+    {
+        if (label.Length > 2 && label[0] == '0' && label[1] is 'x' or 'X')
+        {
+            foreach (char c in label[2..]) if (Hex(c) < 0) return false;
+            return true;
+        }
+        foreach (char c in label) if (!char.IsAsciiDigit(c)) return false;
+        return true;
     }
 
     static bool ValidPort(ReadOnlySpan<char> suffix) =>

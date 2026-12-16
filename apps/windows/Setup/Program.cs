@@ -27,6 +27,8 @@ internal static class Program
             if (args.Length == 3 && args[0].StartsWith("--qa-", StringComparison.Ordinal))
                 return RunQa(args[0], args[1], args[2]);
 #endif
+            WindowsSetupLaunch.ReleaseInheritedDirectory(Prefix,
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
             if (args is ["--cleanup-cached", var pidText] && int.TryParse(pidText, out int cleanupPid))
                 return FinishUninstall(cleanupPid);
             bool remove = args is ["--uninstall"];
@@ -65,12 +67,12 @@ internal static class Program
                 Process.Start(new ProcessStartInfo { FileName = engine.AppExecutable, UseShellExecute = true })?.Dispose();
             return window.Completed ? 0 : 1;
         }
-        catch (Exception)
+        catch (Exception error)
         {
 #if BUFERTURN_SETUP_QA
             if (args.Length == 3 && args[0].StartsWith("--qa-", StringComparison.Ordinal)) return 4;
 #endif
-            MessageBox.Show("Установка не завершилась. Закройте BuferTURN и попробуйте ещё раз.",
+            MessageBox.Show(SetupFeedback.Describe(error),
                 "BuferTURN · установка", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return 4;
         }
@@ -179,6 +181,9 @@ internal static class Program
                 failOnce: command == "--qa-fail-update"));
         try
         {
+            bool detached = WindowsSetupLaunch.ReleaseInheritedDirectory(Path.Combine(full, "app"), full);
+            File.AppendAllText(report, detached ? "working-directory: detached from managed prefix\n" :
+                "working-directory: already outside managed prefix\n");
             if (command is "--qa-install" or "--qa-fail-update")
             {
                 using var archive = Payload();

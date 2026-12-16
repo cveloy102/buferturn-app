@@ -54,8 +54,12 @@ class MainActivity : Activity() {
     private data class Configuration(val vault: Vault, val credential: RelayPair?, val paused: Boolean, val damaged: Boolean)
     private data class Snapshot(val items: List<Item>, val credential: RelayPair)
     private data class Document(val payload: Payload, val item: Item, val group: RelayPair?)
-    private data class Draft(val share: Intent?, val document: Document?)
+    // Pairing is deliberately process-local: no Bundle, Intent, saved state or clipboard access.
+    private class PairingDraft(val address: String, val code: String, val device: String?, val codeFocused: Boolean)
+    private class Form(val owner: AlertDialog, val address: EditText, val code: EditText)
+    private class Draft(val share: Intent?, val document: Document?, val pairing: PairingDraft?)
     private class InviteRejected : IOException()
+    private class UnreadableImage : IOException()
     private class UserLeft : IOException()
 
     private val ui = Handler(Looper.getMainLooper())
@@ -83,6 +87,8 @@ class MainActivity : Activity() {
     private var saving: Document? = null
     private var dialog: AlertDialog? = null
     private var shareDialog: AlertDialog? = null
+    private var form: Form? = null
+    private var pairingDraft: PairingDraft? = null
 
     private lateinit var shell: LinearLayout
     private lateinit var banner: TextView
@@ -106,7 +112,7 @@ class MainActivity : Activity() {
         outState.putInt("anchorY", first?.top ?: restoreY)
     }
 
-    override fun onRetainNonConfigurationInstance(): Any = Draft(pendingShare, saving)
+    override fun onRetainNonConfigurationInstance(): Any = Draft(pendingShare, saving, pairingDraft)
 
     @Suppress("DEPRECATION")
     override fun onCreate(state: Bundle?) {
@@ -115,6 +121,7 @@ class MainActivity : Activity() {
         restoreY = state?.getInt("anchorY") ?: 0
         val old = lastNonConfigurationInstance as? Draft
         saving = old?.document
+        pairingDraft = old?.pairing
         pendingShare = old?.share
         if (old == null && state == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
             acceptShare(intent)
@@ -141,6 +148,7 @@ class MainActivity : Activity() {
         super.onResume()
         resumed = true
         updater.onResume()
+        resumePairing()
         schedulePoll(immediate = !polled || android.os.SystemClock.elapsedRealtime() - lastPoll >= FOREGROUND_POLL_MS)
         offerShare()
     }
@@ -156,6 +164,12 @@ class MainActivity : Activity() {
     override fun onStop() {
         // The feed and its bounded decrypted previews stay in memory while this process lives.
         // On process death we store only the visible item's opaque ID and pixel offset.
+        // Switching to another app to fetch the second field must not lose the first.
+        val current = form
+        if (!isFinishing && current != null && dialog === current.owner && current.owner.isShowing) {
+            pairingDraft = PairingDraft(current.address.text.toString(), current.code.text.toString(),
+                pair?.digest, current.code.hasFocus())
+        }
         dialog?.dismiss()
         inSettings = false
         super.onStop()
@@ -195,7 +209,7 @@ class MainActivity : Activity() {
         shell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(PAPER)
-            setPadding(dp(12), dp(6), dp(12), dp(6))
+            setPadding(dp(12), dp(12), dp(12), dp(6))
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
             if (Build.VERSION.SDK_INT >= 29) importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
         }
@@ -205,28 +219,24 @@ class MainActivity : Activity() {
             view.setPadding(edges.left, edges.top, edges.right, edges.bottom)
             insets
         }
-        val title = if (packageName.endsWith(".qa")) "BuferTURN · QA" else "BuferTURN"
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        val name = label(title, 24, INK, true).apply {
-            if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
-            setSingleLine()
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        }
-        header.addView(name, LinearLayout.LayoutParams(0, WRAP, 1f))
+        header.addView(brandHeader(), LinearLayout.LayoutParams(0, WRAP, 1f))
         val menu = button("⋮") { showSettings() }.apply {
             contentDescription = "Настройки и устройство"
             setTextSize(24f)
             background = ripple(Color.TRANSPARENT)
         }
         settingsControl = menu
-        name.typeface = inter("inter_display_black")
         header.addView(menu, LinearLayout.LayoutParams(dp(48), dp(48)))
         shell.add(header)
         help = label("Общая лента · для устройств этой группы", 13, MUTED)
         shell.add(help, 1)
         updateBanner = button("Обновление BuferTURN") { updater.panel() }.apply { visibility = View.GONE }
         shell.add(updateBanner, 5)
-        primary = button("Вставить из буфера", true) { mainAction() }
+        primary = button("Вставить из буфера", true) { mainAction() }.apply {
+            typeface = inter("inter_medium")
+            setTextSize(14f)
+        }
         shell.add(primary, 7)
         banner = label("", 13, INK).apply {
             setPadding(dp(10), dp(6), dp(10), dp(6))
@@ -278,11 +288,13 @@ class MainActivity : Activity() {
         primary.visibility = if (loading) View.GONE else View.VISIBLE
         primary.contentDescription = if (linked && !paused) "Вставить из буфера в общую ленту" else null
         help.visibility = if (linked && !paused) View.VISIBLE else View.GONE
-        val warning = when {
-            event.isNotEmpty() -> event
-            linked && !paused && polled && !online -> "Нет связи. Показаны последние доступные записи."
-            else -> ""
-        }
+        // An earlier paste error must not hide a later network outage. With an empty feed the
+        // empty state below already announces that the relay is unreachable.
+        val offline = linked && !paused && polled && !online && items.isNotEmpty()
+        val warning = if (offline) {
+            val status = "Нет связи. Показаны последние доступные записи."
+            if (event.isEmpty()) status else status + "\n" + event
+        } else event
         banner.visibility = if (warning.isEmpty()) View.GONE else View.VISIBLE
         if (banner.text.toString() != warning) banner.text = warning
         val body = when {
@@ -295,7 +307,14 @@ class MainActivity : Activity() {
             else -> "Пока пусто. Вставь текст или картинку, чтобы добавить первую запись."
         }
         if (empty.text.toString() != body) empty.text = body
-        rows.setItems(items)
+        refreshRows()
+    }
+
+    private fun refreshRows() {
+        rows.setItems(visibleFeed(items) { item ->
+            val cached = previews[item.id]
+            if (cached != null && sameEntry(cached.first, item)) cached.second.fullKey else null
+        })
     }
 
     private fun mainAction() {
@@ -394,7 +413,7 @@ class MainActivity : Activity() {
             val y = if (restoreId != null) restoreY else first?.top ?: 0
             items = next
             render()
-            val index = next.indexOfFirst { it.id == anchor }
+            val index = rows.indexOf(anchor)
             if (index >= 0) list.setSelectionFromTop(index, y - list.paddingTop)
             else if (atTop) list.setSelection(0)
             restoreId = null
@@ -421,8 +440,9 @@ class MainActivity : Activity() {
             val result = runCatching {
                 if (!resumed || inSettings || scope != feedEpoch) throw UserLeft()
                 val data = Relay(group).fetch(item)
-                if (data.kind == PNG) FeedPreview("Изображение", Images.decode(data.bytes, true, 96), PNG)
+                val tile = if (data.kind == PNG) FeedPreview("Изображение", Images.decode(data.bytes, true, 96), PNG)
                 else textTile(data)
+                tile.copy(fullKey = payloadKey(data.kind, data.bytes))
             }
             runOnUiThread {
                 if (scope != feedEpoch || group !== pair || isDestroyed) return@runOnUiThread
@@ -430,6 +450,7 @@ class MainActivity : Activity() {
                 if (!active() || paused || items.none { sameEntry(it, item) }) return@runOnUiThread
                 result.onSuccess {
                     previews[item.id] = item to it
+                    refreshRows()
                     invalidateVisibleRows(item.id)
                 }.onFailure {
                     if (!revokeIfNeeded(group, it) && it !is UserLeft) failedPreviews.add(item.id)
@@ -443,7 +464,7 @@ class MainActivity : Activity() {
         for (i in 0 until list.childCount) {
             val child = list.getChildAt(i) as? FeedRow ?: continue
             if (id != null && child.tag != id) continue
-            val item = items.getOrNull(list.firstVisiblePosition + i) ?: continue
+            val item = rows.entryAt(list.firstVisiblePosition + i) ?: continue
             if (child.tag == item.id) rows.bind(child, item)
         }
     }
@@ -461,6 +482,7 @@ class MainActivity : Activity() {
     }
 
     private fun changeGroup(next: RelayPair?) {
+        pairingDraft = null
         dialog?.dismiss()
         saving = null
         cancelDeferredCopy()
@@ -491,11 +513,15 @@ class MainActivity : Activity() {
                 result.onSuccess(done).onFailure { problem ->
                     onFailure()
                     if (problem is Exception && problem !is UserLeft && !revokeIfNeeded(group, problem)) {
-                        event = if (problem is InviteRejected) "Код уже использован, отозван или истёк."
-                        else Feedback.error(problem, failure)
+                        event = when (problem) {
+                            is InviteRejected -> "Код уже использован, отозван или истёк."
+                            is UnreadableImage -> "Картинку не удалось прочитать. Открой её в исходном приложении и выбери «Поделиться»."
+                            else -> Feedback.error(problem, failure)
+                        }
                     }
                 }
                 render()
+                resumePairing()
                 offerShare()
             }
         }
@@ -599,7 +625,7 @@ class MainActivity : Activity() {
         runJob(group, "Не удалось подтвердить отправку. Проверь ленту перед повтором.", {
             val payload = if (image != null) {
                 try { Images.load(contentResolver, image) }
-                catch (_: Exception) { throw IOException("image-unreadable") }
+                catch (_: Exception) { throw UnreadableImage() }
             } else Payload.text(text)
             if (!resumed || request != generation) throw UserLeft()
             Relay(group).send(payload)
@@ -798,10 +824,20 @@ class MainActivity : Activity() {
         }) { notice("PNG сохранён") }
     }
 
-    private fun showSettings() {
+    private fun resumePairing() {
+        val draft = pairingDraft ?: return
+        if (!active() || loading || busy || pendingShare != null || dialog?.isShowing == true) return
+        pairingDraft = null
+        if (!paused && !storageError && draft.device == pair?.digest) showSettings(draft)
+    }
+
+    private fun showSettings(restored: PairingDraft? = null) {
         if (!active() || busy || loading) return
         val store = vault ?: return
         val group = pair
+        val draft = (restored ?: pairingDraft)?.takeIf { it.device == group?.digest }
+        pairingDraft = null
+        var fields: kotlin.Pair<EditText, EditText>? = null
         val box = settingsBox()
         if (group != null) {
             box.add(label("Подключено к группе", 16, INK, true))
@@ -830,7 +866,11 @@ class MainActivity : Activity() {
         if (!paused) {
             val address = field(box, "HTTPS-адрес сервера", "https://…", secret = false)
             val code = field(box, "Одноразовый код", "ct2.…", secret = true)
-            if (group != null) address.setText(group.base)
+            fields = address to code
+            if (draft != null) {
+                address.setText(draft.address)
+                code.setText(draft.code)
+            } else if (group != null) address.setText(group.base)
             val action = if (group == null) "Подключить устройство" else "Перепривязать устройство"
             val proceed = {
                 if (group == null) connect(address, code)
@@ -861,6 +901,15 @@ class MainActivity : Activity() {
             }
         }, 8)
         showSheet("Настройки", box, settings = true)
+        fields?.let { (address, code) ->
+            val owner = dialog ?: return@let
+            form = Form(owner, address, code)
+            if (draft != null) {
+                val focused = if (draft.codeFocused) code else address
+                focused.requestFocus()
+                focused.setSelection(focused.length())
+            }
+        }
     }
 
     private fun connect(address: EditText, code: EditText) {
@@ -991,6 +1040,7 @@ class MainActivity : Activity() {
                     schedulePoll(immediate = !polled || android.os.SystemClock.elapsedRealtime() - lastPoll >= FOREGROUND_POLL_MS)
                 }
             }
+            if (form?.owner === next) form = null
             if (shareDialog === next) shareDialog = null
         }
         next.setCanceledOnTouchOutside(true)

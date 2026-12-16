@@ -172,6 +172,18 @@ with patch.object(ui.client, "list_items", side_effect=OSError("simulated offlin
     wait_for(lambda: ui.exchange.status == "offline", "offline backoff")
     assert ui.rows and ui.exchange.schedule.delay_ms() > 25000
 ui._hide()
+# Once the connection returns, a fresh open must re-query and show the new
+# record without replacing the clipboard or re-sending a local value.
+offer("UTF8_STRING", b"unrelated while disconnected")
+after = peer.put(Clip(1, b"post-offline record"))
+ui.present()
+wait_for(lambda: ui.exchange.status == "online" and ui.rows and ui.rows[0].item.id == after,
+         "recover after offline")
+assert board.wait_for_text() == "unrelated while disconnected"
+assert len(peer.list_items()) == 2
+peer.delete(after)
+print("Linux: immediate real TLS recovery on reopen after simulated outage passed")
+ui._hide()
 with patch.object(ui.client, "list_items", side_effect=ConnectionError("relay", 401)):
     ui.present()
     wait_for(lambda: not ui.client and not ui.busy, "401 cleanup")

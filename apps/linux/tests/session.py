@@ -122,10 +122,13 @@ host = Gio.DBusConnection.new_for_address_sync(
 info = Gio.DBusNodeInfo.new_for_xml(WATCH_XML)
 registration = host.register_object("/StatusNotifierWatcher", info.interfaces[0], registered,
                                     lambda *_: GLib.Variant("b", True), None)
+fallback = ui.window
 owner = Gio.bus_own_name_on_connection(host, WATCHER, Gio.BusNameOwnerFlags.NONE, None, None)
 wait_for(lambda: registrations and ui.tray_ready, "tray registration")
 settle()
 assert ui.window.get_skip_taskbar_hint()
+if backend == "x11":
+    assert ui.window is fallback, "late tray registration replaced the X11 window"
 if backend == "wayland" and os.getenv("WLR_BACKENDS") == "headless":
     assert ui.layer is not None, "Sway must exercise GtkLayerShell"
     print("Linux: GtkLayerShell active")
@@ -158,6 +161,36 @@ wait_for(lambda: not ui.tray_ready and ui.window.get_mapped(), "fallback after t
 assert not ui.window.get_skip_taskbar_hint()
 assert len(ui.exchange.snapshot.rows) == 2
 assert ui.page == "welcome" and not ui.exchange.visible
+# The user's flow: paste the masked invitation first, leave the panel to
+# copy the address, then return via the tray. No real token, request or file.
+from history import link_path
+from sync import b64
+ui.client = None
+ui.exchange.reset()
+ui.show_page("settings")
+ui._set_tray(True)
+settle()
+address, code = [w for w in descendants(ui.body) if isinstance(w, Gtk.Entry)]
+nonsecret = "ct2." + b64(bytes(range(32))) + "." + b64(bytes(range(32, 64)))
+code.set_text(nonsecret)
+assert not code.get_visibility()
+ui._blur(ui.window, None)
+ui.toggle(30, 4)
+settle()
+if not ui.window.get_visible():
+    ui.toggle(30, 4)
+    settle()
+assert ui.window.get_mapped() and ui.page == "settings"
+assert code.get_text() == nonsecret and not code.get_visibility()
+address.set_text("http://example.invalid/plaintext")
+code.emit("activate")
+assert ui.page == "settings" and not ui.busy and not ui.client and not ui.pending
+assert code.get_text() == nonsecret and not link_path().exists()
+ui.toggle_settings()  # Explicit Back / Esc drops the draft.
+assert ui.page == "feed" and not code.get_text() and not address.get_text()
+ui.toggle_settings()
+assert not any(w.get_text() for w in descendants(ui.body) if isinstance(w, Gtk.Entry))
+print("Linux:", backend, "masked pairing draft: blur, tray return, invalid URL and explicit cancel passed")
 ui.window.destroy()
 host.unregister_object(registration)
 host.close_sync(None)
