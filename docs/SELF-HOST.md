@@ -12,7 +12,7 @@
 ## Администратору
 
 <!-- begin:archive -->
-Когда серверный ZIP будет опубликован, проверьте его SHA-256 и распакуйте в пустой каталог. Откройте вложенную [инструкцию сервера](../server/README.md).
+Скачайте [серверный ZIP 1.0.0](https://github.com/cveloy102/buferturn-app/releases/download/v1.0.0/BuferTURN-1.0.0-server.zip), сверьте сумму с [SHA256SUMS.txt](https://github.com/cveloy102/buferturn-app/releases/download/v1.0.0/SHA256SUMS.txt) и распакуйте в пустой каталог. Откройте вложенную [инструкцию сервера](../server/README.md).
 <!-- end:archive -->
 
 1. Выберите **один** вариант из инструкции: Docker Compose или systemd. Запускайте службу без прав root. Выделите для неё отдельную базу SQLite и ограничьте доступ к файлам.

@@ -12,6 +12,12 @@
 | Debian-подобный Linux | Пакет `buferturn`, `Architecture: all` | [Linux](apps/linux/README.md) |
 | Сервер | Архив исходников отдельного self-host relay | [Сервер](server/README.md) |
 
+Идентичность версии 1.0.0: общий номер клиентских сборок **10000**. Для
+публичного канала Windows использует Version 1.0.0, Build 10000,
+Channel stable, UpdateMode github-digest; Linux — флаг --candidate stable и
+BUFER_BUILD_UPDATE_MODE=github-digest; Android берёт версию из version.properties
+и явно включает UpdateMode github-digest. Локальная сборка не публикует тег.
+
 `python3 ci/package_server.py artifacts/server` собирает воспроизводимый
 серверный архив с MIT и уведомлением о зависимостях. Отпечаток, напечатанный
 скриптом, относится к этому ZIP, не к клиентским пакетам.

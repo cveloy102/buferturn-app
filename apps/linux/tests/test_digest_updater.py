@@ -76,6 +76,25 @@ class GitHubDigest(unittest.TestCase):
         with self.assertRaisesRegex(UpdateError, "metadata"):
             Policy.configured("github-digest", SUPPORTED_REPO, "rc", RC2, 9902, "pin")
 
+    def test_rc4_offers_stable_10000_and_stable_does_not_repeat_or_offer_rc(self):
+        rc = Policy.configured("github-digest", SUPPORTED_REPO, "rc", "1.0.0-rc.4", 9904, "")
+        stable = Policy.configured("github-digest", SUPPORTED_REPO, "stable", "1.0.0", 10000, "")
+        with tempfile.TemporaryDirectory() as tmp:
+            package = make_deb(Path(tmp), ver="1.0.0", build="10000")
+            listing = [release("1.0.0-rc.4", release_id=14804, asset_id=14904),
+                       release("1.0.0", release_id=15000, asset_id=16000, data=package.read_bytes())]
+            transport = FakeTransport(listing, b"", package.read_bytes())
+            offer = find_offer(rc, transport)
+            self.assertEqual((offer.meta.ver.original, offer.meta.ver.debian,
+                              offer.meta.asset, offer.asset_id),
+                             ("1.0.0", "1.0.0", "BuferTURN-1.0.0-linux-all.deb", 16000))
+            self.assertEqual(deb_metadata(package, offer.meta, current_build=rc.build), 10000)
+            self.assertIsNone(find_offer(stable, transport))
+            listing.append(release("1.0.1-rc.1", release_id=15001, asset_id=16001))
+            self.assertIsNone(find_offer(stable, transport))
+            listing.append(release("1.0.1", release_id=15002, asset_id=16002))
+            self.assertEqual(find_offer(stable, transport).meta.ver.original, "1.0.1")
+
     def test_select_newest_before_assets_no_silent_fallback(self):
         newer = release("1.0.0-rc.4", release_id=14804, asset_id=14904, assets=[])
         for listings in ([release(), newer], [release(), deepcopy(release())]):

@@ -19,7 +19,7 @@ if [ "${BUFER_TEST_SYSTEM_INSTALL:-0}" = 1 ]; then
     [ -z "$package" ] || { echo "Choose system or fixture DEB, not both" >&2; exit 2; }
     export BUFER_TEST_LAUNCHER=/usr/bin/buferturn
     case "$("$BUFER_TEST_LAUNCHER" --version)" in
-        "BuferTURN 1.0.0-rc.2"|"BuferTURN 1.0.0-rc.3"|"BuferTURN 1.0.0-rc.4") ;;
+        "BuferTURN 1.0.0-rc.2"|"BuferTURN 1.0.0-rc.3"|"BuferTURN 1.0.0-rc.4"|"BuferTURN 1.0.0") ;;
         *) exit 1 ;;
     esac
 else
