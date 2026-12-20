@@ -125,6 +125,15 @@ internal class FeedAdapter(
     private var entries = emptyList<Item>()
     private val stamp = SimpleDateFormat("dd.MM · HH:mm", Locale.ROOT)
 
+    private val additions = mutableSetOf<String>()
+    private var animateUntil = 0L
+
+    fun animateAdditions(ids: List<String>) {
+        additions.clear()
+        additions.addAll(ids)
+        animateUntil = android.os.SystemClock.uptimeMillis() + 1500
+    }
+
     fun setItems(items: List<Item>) {
         if (sameFeed(entries, items)) return
         entries = items
@@ -144,8 +153,16 @@ internal class FeedAdapter(
         (convertView as? FeedRow ?: FeedRow(context)).also { bind(it, getItem(position)) }
 
     fun bind(row: FeedRow, item: Item) {
+        if (row.tag != item.id) {
+            row.animate().cancel()
+            row.alpha = 1f
+        }
         row.tag = item.id
         val tile = preview(item)
+        if (tile != null && additions.remove(item.id) && android.os.SystemClock.uptimeMillis() < animateUntil) {
+            row.alpha = 0.6f
+            row.animate().alpha(1f).setDuration(150).start()
+        }
         row.caption.text = tile?.caption ?: "Запись"
         row.meta.text = stamp.format(Date(item.createdAt))
         row.thumb.setImageBitmap(tile?.bitmap)
