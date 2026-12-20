@@ -48,10 +48,12 @@ class MainActivity : Activity() {
         val storeWorker = Executors.newSingleThreadExecutor()
         val feedWorker = Executors.newSingleThreadExecutor()
         val previewWorker = Executors.newFixedThreadPool(2)
+        @Volatile var currentCache: FeedCache? = null
         const val SAVE_PNG = 10
     }
 
-    private data class Configuration(val vault: Vault, val credential: RelayPair?, val paused: Boolean, val damaged: Boolean)
+    private data class Configuration(val vault: Vault, val credential: RelayPair?, val paused: Boolean, val damaged: Boolean,
+        val saved: CachedFeed?, val restored: Map<String, FeedPreview>)
     private data class Snapshot(val items: List<Item>, val credential: RelayPair)
     private data class Document(val payload: Payload, val item: Item, val group: RelayPair?)
     // Pairing is deliberately process-local: no Bundle, Intent, saved state or clipboard access.
@@ -78,6 +80,7 @@ class MainActivity : Activity() {
     @Volatile private var resumed = false
     @Volatile private var generation = 0
     @Volatile private var feedEpoch = 0
+    private val expire = Runnable { expireRows() }
     private var items = emptyList<Item>()
     private val previews = LinkedHashMap<String, kotlin.Pair<Item, FeedPreview>>()
     private val previewJobs = mutableSetOf<String>()
@@ -129,6 +132,15 @@ class MainActivity : Activity() {
         stripIntent()
         updater = AndroidUpdates(this, { show(it, settings = true) }, ::renderUpdateBanner)
         buildScreen()
+        // Keep the launch window until local state is ready, never wait for the relay.
+        val deadline = android.os.SystemClock.uptimeMillis() + 350
+        shell.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                if (loading && android.os.SystemClock.uptimeMillis() < deadline) return false
+                shell.viewTreeObserver.removeOnPreDrawListener(this)
+                return true
+            }
+        })
         loadVault()
     }
 
@@ -147,6 +159,8 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        expireRows()
+        if (online) invalidateVisibleRows()
         updater.onResume()
         resumePairing()
         schedulePoll(immediate = !polled || android.os.SystemClock.elapsedRealtime() - lastPoll >= FOREGROUND_POLL_MS)
@@ -154,6 +168,8 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        rememberPosition()
+        ui.removeCallbacks(expire)
         updater.onPause()
         resumed = false
         cancelDeferredCopy()
@@ -162,8 +178,6 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
-        // The feed and its bounded decrypted previews stay in memory while this process lives.
-        // On process death we store only the visible item's opaque ID and pixel offset.
         // Switching to another app to fetch the second field must not lose the first.
         val current = form
         if (!isFinishing && current != null && dialog === current.owner && current.owner.isShowing) {
@@ -290,7 +304,7 @@ class MainActivity : Activity() {
         help.visibility = if (linked && !paused) View.VISIBLE else View.GONE
         // An earlier paste error must not hide a later network outage. With an empty feed the
         // empty state below already announces that the relay is unreachable.
-        val offline = linked && !paused && polled && !online && items.isNotEmpty()
+        val offline = linked && !paused && polled && !online && previews.isNotEmpty()
         val warning = if (offline) {
             val status = "Нет связи. Показаны последние доступные записи."
             if (event.isEmpty()) status else status + "\n" + event
@@ -298,7 +312,7 @@ class MainActivity : Activity() {
         banner.visibility = if (warning.isEmpty()) View.GONE else View.VISIBLE
         if (banner.text.toString() != warning) banner.text = warning
         val body = when {
-            loading -> "Загружаем настройки…"
+            loading -> "Открываем ленту…"
             storageError -> "Защищённое хранилище недоступно. Разблокируй телефон и попробуй снова."
             paused -> "Пауза включена. Передача и чтение буфера отключены."
             !linked -> "Введи адрес и одноразовый код ct2 от администратора группы."
@@ -311,10 +325,21 @@ class MainActivity : Activity() {
     }
 
     private fun refreshRows() {
-        rows.setItems(visibleFeed(items) { item ->
+        val available = if (online) items else items.filter { previews.containsKey(it.id) }
+        val visible = visibleFeed(available) { item ->
             val cached = previews[item.id]
             if (cached != null && sameEntry(cached.first, item)) cached.second.fullKey else null
-        })
+        }
+        // Deduplication and reconnecting may insert/remove rows above the viewport.
+        val first = list.getChildAt(0)
+        val anchor = first?.tag as? String
+        val top = first?.top ?: 0
+        val previous = rows.indexOf(anchor)
+        rows.setItems(visible)
+        val index = rows.indexOf(anchor)
+        if (index >= 0 && index != previous && (previous > 0 || top < 0)) {
+            list.setSelectionFromTop(index, top - list.paddingTop)
+        }
     }
 
     private fun mainAction() {
@@ -327,25 +352,88 @@ class MainActivity : Activity() {
         }
     }
 
+    // Only storeWorker mutates the cache. Discard work from old sessions.
+    private fun cacheFor(group: RelayPair?) = currentCache?.takeIf { it.group === group }
+
+    private fun persist(block: (FeedCache) -> Unit) {
+        val cache = cacheFor(pair) ?: return
+        storeWorker.execute {
+            if (cache === currentCache) runCatching { block(cache) }
+        }
+    }
+
+    private fun rememberPosition() {
+        val first = list.getChildAt(0) ?: return
+        val id = first.tag as? String ?: return
+        val top = first.top
+        persist { it.position(id, top) }
+    }
+
+    private fun expireRows() {
+        ui.removeCallbacks(expire)
+        if (!active() || items.isEmpty()) return
+        val next = sharedFeed(items, now())
+        if (!sameFeed(items, next)) replaceItems(next)
+        scheduleExpiry()
+    }
+
+    private fun scheduleExpiry() {
+        ui.removeCallbacks(expire)
+        val oldest = items.lastOrNull() ?: return
+        if (active()) ui.postDelayed(expire, (oldest.createdAt + TTL - now()).coerceAtLeast(1))
+    }
+
+    private fun openCache(store: Vault, group: RelayPair?): CachedFeed? {
+        currentCache = null
+        return runCatching {
+            val disk = store.feedCache()
+            if (group == null) {
+                disk.pruneCache(emptySet())
+                null
+            } else {
+                val cache = FeedCache(disk, group)
+                currentCache = cache
+                cache.restore(now())
+            }
+        }.getOrNull()
+    }
+
     private fun loadVault() {
         loading = true
         storageError = false
         render()
         runJob(null, "Не удалось открыть хранилище", {
             val store = Device.vault(this)
-            // Clean expired encrypted clipboard exports even on an offline launch.
-            try { Device.clipboardVault(this).list(now()) } catch (_: IOException) {}
             var damaged = false
             val config = try { store.config() } catch (_: Exception) { damaged = true; null }
-            Configuration(store, config, store.paused(), damaged)
+            val paused = store.paused()
+            val saved = openCache(store, config)?.takeUnless { paused }
+            val restored = saved?.tiles.orEmpty().mapNotNull { (id, tile) ->
+                runCatching {
+                    val bitmap = if (tile.kind == PNG) Images.decode(tile.png, true, 96) else null
+                    id to FeedPreview(tile.caption, bitmap, tile.kind, tile.links, tile.fullKey)
+                }.getOrNull()
+            }.toMap()
+            storeWorker.execute { runCatching { Device.clipboardVault(applicationContext).list(now()) } }
+            Configuration(store, config, paused, damaged, saved, restored)
         }, onFailure = {
             loading = false
             storageError = true
-        }) {
-            vault = it.vault
-            pair = it.credential
-            paused = it.paused
-            if (it.damaged) event = "Подключение не прочитано. Введи адрес и код заново."
+        }) { config ->
+            vault = config.vault
+            pair = config.credential
+            paused = config.paused
+            config.saved?.let { saved ->
+                items = sharedFeed(saved.items, now())
+                for (item in items) config.restored[item.id]?.let { tile -> previews[item.id] = item to tile }
+                refreshRows()
+                val index = rows.indexOf(restoreId ?: saved.anchor)
+                val top = if (restoreId != null) restoreY else saved.offset
+                if (index >= 0) list.setSelectionFromTop(index, top - list.paddingTop)
+                if (index >= 0) restoreId = null
+                scheduleExpiry()
+            }
+            if (config.damaged) event = "Подключение не прочитано. Введи адрес и код заново."
             loading = false
             schedulePoll(immediate = true)
         }
@@ -376,12 +464,14 @@ class MainActivity : Activity() {
                 polling = false
                 val advance = immediatePoll
                 immediatePoll = false
+                val error = result.exceptionOrNull()
+                if (error != null && !isDestroyed && revokeIfNeeded(group, error)) return@runOnUiThread
                 if (active() && !inSettings && !paused && pair === group && scope == feedEpoch) {
                     result.onSuccess { applySnapshot(it) }.onFailure { error ->
-                        if (error !is UserLeft && !revokeIfNeeded(group, error)) {
+                        if (error !is UserLeft) {
                             polled = true
                             online = false
-                            items = sharedFeed(items, now())
+                            expireRows()
                             render()
                         }
                     }
@@ -399,14 +489,25 @@ class MainActivity : Activity() {
 
     private fun applySnapshot(snapshot: Snapshot) {
         if (snapshot.credential !== pair) return
+        val reconnect = !online
         polled = true
         online = true
-        val next = sharedFeed(snapshot.items, now())
+        val retry = failedPreviews.isNotEmpty()
+        failedPreviews.clear()
+        replaceItems(sharedFeed(snapshot.items, now()))
+        scheduleExpiry()
+        if (reconnect || retry) invalidateVisibleRows()
+    }
+
+    private fun replaceItems(next: List<Item>) {
         val valid = next.associateBy { it.id }
         previews.entries.removeIf { (id, value) -> valid[id]?.let { !sameEntry(value.first, it) } ?: true }
-        val hadFailures = failedPreviews.isNotEmpty()
-        failedPreviews.clear()
         if (!sameFeed(items, next)) {
+            if (items.isNotEmpty()) {
+                val previous = items.mapTo(hashSetOf()) { it.id }
+                rows.animateAdditions(next.map { it.id }.filterNot { it in previous })
+            }
+            persist { it.sync(next) }
             val first = list.getChildAt(0)
             val atTop = list.firstVisiblePosition == 0 && (first?.top ?: 0) >= 0
             val anchor = restoreId ?: if (atTop) null else first?.tag as? String
@@ -419,7 +520,6 @@ class MainActivity : Activity() {
             restoreId = null
         } else {
             render()
-            if (hadFailures) invalidateVisibleRows()
         }
     }
 
@@ -439,21 +539,36 @@ class MainActivity : Activity() {
         previewWorker.execute {
             val result = runCatching {
                 if (!resumed || inSettings || scope != feedEpoch) throw UserLeft()
-                val data = Relay(group).fetch(item)
+                val cache = cacheFor(group)
+                val local = cache?.read(item, now())
+                val data = local ?: Relay(group).fetch(item)
                 val tile = if (data.kind == PNG) FeedPreview("Изображение", Images.decode(data.bytes, true, 96), PNG)
                 else textTile(data)
-                tile.copy(fullKey = payloadKey(data.kind, data.bytes))
+                val key = payloadKey(data.kind, data.bytes)
+                if (cache != null && scope == feedEpoch) {
+                    storeWorker.execute {
+                        if (currentCache === cache && scope == feedEpoch) runCatching {
+                            val bytes = java.io.ByteArrayOutputStream()
+                            tile.bitmap?.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bytes)
+                            cache.put(item, if (local == null) data else null,
+                                CachedTile(tile.caption, tile.kind, tile.links, key, bytes.toByteArray()))
+                        }
+                    }
+                }
+                tile.copy(fullKey = key)
             }
             runOnUiThread {
                 if (scope != feedEpoch || group !== pair || isDestroyed) return@runOnUiThread
                 previewJobs.remove(item.id)
-                if (!active() || paused || items.none { sameEntry(it, item) }) return@runOnUiThread
+                val failure = result.exceptionOrNull()
+                if (failure != null && revokeIfNeeded(group, failure)) return@runOnUiThread
+                if (paused || items.none { sameEntry(it, item) }) return@runOnUiThread
                 result.onSuccess {
                     previews[item.id] = item to it
                     refreshRows()
                     invalidateVisibleRows(item.id)
                 }.onFailure {
-                    if (!revokeIfNeeded(group, it) && it !is UserLeft) failedPreviews.add(item.id)
+                    if (it !is UserLeft) failedPreviews.add(item.id)
                 }
             }
         }
@@ -465,7 +580,7 @@ class MainActivity : Activity() {
             val child = list.getChildAt(i) as? FeedRow ?: continue
             if (id != null && child.tag != id) continue
             val item = rows.entryAt(list.firstVisiblePosition + i) ?: continue
-            if (child.tag == item.id) rows.bind(child, item)
+            if (child.tag == item.id && (id != null || previews[item.id] == null)) rows.bind(child, item)
         }
     }
 
@@ -473,7 +588,13 @@ class MainActivity : Activity() {
         if (group == null || group !== pair || problem !is Relay.Status || problem.code != 401) return false
         val store = vault
         storeWorker.execute {
-            try { if (store?.config()?.token == group.token) store.disconnect() } catch (_: Exception) {}
+            try {
+                val stored = store?.config()
+                if (stored != null && stored.base == group.base && stored.token == group.token) {
+                    openCache(store, null)
+                    store.disconnect()
+                }
+            } catch (_: Exception) {}
         }
         changeGroup(null)
         event = "Доступ отозван или код изменён. Подключи устройство по новому коду."
@@ -482,6 +603,8 @@ class MainActivity : Activity() {
     }
 
     private fun changeGroup(next: RelayPair?) {
+        ui.removeCallbacks(expire)
+        restoreId = null
         pairingDraft = null
         dialog?.dismiss()
         saving = null
@@ -746,7 +869,12 @@ class MainActivity : Activity() {
 
     private fun loadPayload(item: Item, group: RelayPair?): Payload {
         if (item.createdAt <= now() - TTL) throw IOException("Expired")
-        return if (group == null) (vault ?: throw IOException()).get(item, now()) else Relay(group).fetch(item)
+        if (group == null) return (vault ?: throw IOException()).get(item, now())
+        val cache = cacheFor(group)
+        cache?.read(item, now())?.let { return it }
+        val payload = Relay(group).fetch(item)
+        if (cache != null && currentCache === cache) runCatching { cache.put(item, payload, null) }
+        return payload
     }
 
     private fun copyItem(item: Item, shared: Boolean) {
@@ -846,9 +974,9 @@ class MainActivity : Activity() {
             box.add(label("Для отзыва устройства передай ID администратору. Для новой группы нужен новый код.", 13, MUTED), 4)
             box.add(button("Забыть подключение") {
                 if (busy) return@button
-                confirm("Забыть подключение?", "Общая лента на сервере и локальные записи сохранятся.", "Забыть") {
+                confirm("Забыть подключение?", "Кэш этой группы будет удалён. Лента на сервере и прежняя локальная история сохранятся.", "Забыть") {
                     event = ""
-                    runJob(null, "Не удалось забыть подключение.", { store.disconnect() }) { changeGroup(null) }
+                    runJob(null, "Не удалось забыть подключение.", { store.disconnect(); openCache(store, null) }) { changeGroup(null) }
                 }
             }, 8)
         }
@@ -860,7 +988,8 @@ class MainActivity : Activity() {
             event = ""
             runJob(null, "Не удалось изменить паузу.", { store.setPaused(next) }) {
                 paused = next
-                changeGroup(old)
+                changeGroup(if (next) old else null)
+                if (!next) loadVault()
             }
         }, 12)
         if (!paused) {
@@ -877,7 +1006,7 @@ class MainActivity : Activity() {
                 else {
                     val url = address.text.toString()
                     val secret = code.text.toString()
-                    confirm("Заменить подключение?", "Лента прежней группы перестанет отображаться. Локальные файлы не удалятся.",
+                    confirm("Заменить подключение?", "Кэш прежней группы будет удалён. Прежняя локальная история сохранится.",
                         "Перепривязать") { enroll(url, secret) }
                 }
             }
@@ -893,6 +1022,22 @@ class MainActivity : Activity() {
         if (updater.enabled) box.add(button("Проверить обновления") { updater.panel() }, 8)
         else box.add(label("Обновления в этой сборке отключены", 13, MUTED), 4)
         box.add(label("Лента: до 50 записей за 7 дней. До 5 МиБ на запись, до 25 МиБ суммарно.", 13, MUTED), 12)
+        box.add(button("Очистить кэш") {
+            confirm("Очистить кэш?", "Удалить сохранённые копии общей ленты с телефона? Сервер и прежняя история не изменятся. Кэш снова заполнится при следующей синхронизации.", "Очистить") {
+                val group = pair
+                runJob(null, "Не удалось очистить кэш.", {
+                    currentCache = null
+                    val disk = store.feedCache()
+                    disk.pruneCache(emptySet())
+                    if (group != null) currentCache = FeedCache(disk, group)
+                }) {
+                    if (group === pair) {
+                        changeGroup(group)
+                    }
+                    notice("Кэш очищен")
+                }
+            }
+        }, 8)
         box.add(button("Прежние локальные записи") { showLocalHistory(store) }, 8)
         box.add(button("Очистить локальную историю") {
             confirm("Очистить локальную историю?", "Общая лента на сервере и системный буфер не изменятся.", "Очистить") {
@@ -950,6 +1095,8 @@ class MainActivity : Activity() {
                 Relay(staged.device).activate(staged)
                 val result = snapshot(staged.device)
                 store.pair(url, staged.deviceCode)
+                openCache(store, null)
+                openCache(store, staged.device)
                 result
             } catch (problem: Relay.Status) {
                 if (problem.code != 401 && problem.code != 403) throw problem

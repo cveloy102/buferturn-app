@@ -38,6 +38,18 @@ final class Vault {
         if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) throw new IOException();
     }
 
+    Vault feedCache() throws IOException {
+        return new Vault(new File(dir, "shared-feed"), key);
+    }
+
+    void pruneCache(java.util.Set<String> keep) throws IOException {
+        File[] files = dir.listFiles();
+        if (files == null) throw new IOException();
+        for (File file : files) {
+            if (!keep.contains(file.getName())) Files.deleteIfExists(file.toPath());
+        }
+    }
+
     boolean paused() {
         // Fail closed on an unreadable marker; the marker contains no clipboard data.
         return !Files.notExists(new File(dir,PAUSE).toPath());
@@ -90,7 +102,7 @@ final class Vault {
         return item.createdAt + "_" + item.kind + "_" + item.id + ".clip";
     }
 
-    private void write(String name, byte[] data) throws Exception {
+    void write(String name, byte[] data) throws Exception {
         File tmp = new File(dir,PENDING);
         try {
             try (FileOutputStream stream = new FileOutputStream(tmp)) {
@@ -104,7 +116,7 @@ final class Vault {
         }
     }
 
-    private byte[] load(String name, int max) throws Exception {
+    byte[] load(String name, int max) throws Exception {
         try (FileInputStream in = new FileInputStream(new File(dir,name))) {
             return open(key, "bt-local/" + name, read(in,max));
         }
